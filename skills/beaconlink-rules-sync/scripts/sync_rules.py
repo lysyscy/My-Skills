@@ -276,7 +276,6 @@ def apply_bundle_to_prefs(
 
     updated["flutter.split.on"] = bool(bundle["split_on"])
 
-    # Services
     existing_services: dict[str, Any] = {} if replace else json.loads(prefs.get("flutter.split.services", "{}"))
     svc_changes = 0
     for svc_label, target_label in bundle["services"]:
@@ -294,7 +293,6 @@ def apply_bundle_to_prefs(
             existing_services[sid] = entry
             svc_changes += 1
 
-    # Split rules
     old_split = json.loads(prefs.get("flutter.split.rules", "[]"))
     old_split_ids = {(r["match"], r["value"].lower()): r["id"] for r in old_split}
     merged_split: list[dict[str, Any]] = [] if replace else list(old_split)
@@ -327,7 +325,6 @@ def apply_bundle_to_prefs(
             merged_split.append(entry)
             split_added += 1
 
-    # User rules
     old_user = json.loads(prefs.get("flutter.user_rules", "[]"))
     old_user_ids = {(r["match"], r["value"].lower()): r["id"] for r in old_user}
     merged_user: list[dict[str, Any]] = [] if replace else list(old_user)
