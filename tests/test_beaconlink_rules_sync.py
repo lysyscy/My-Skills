@@ -140,17 +140,14 @@ class BeaconLinkRulesSyncTests(unittest.TestCase):
             prefs_file.write_text(json.dumps(make_sample_prefs(), ensure_ascii=False), encoding="utf-8")
             backup_txt = tmp_path / "phone.txt"
             backup_txt.write_text(SAMPLE_BACKUP, encoding="utf-8")
-            bak_json = tmp_path / "bak.json"
 
             rc = self.mod.main([
                 "--prefs", str(prefs_file),
                 "import",
                 "--input", str(backup_txt),
-                "--backup", str(bak_json),
                 "--no-restart",
             ])
             self.assertEqual(rc, 0)
-            self.assertTrue(bak_json.exists())
             reloaded = json.loads(prefs_file.read_text(encoding="utf-8"))
             self.assertEqual(len(json.loads(reloaded["flutter.split.rules"])), 4)
             self.assertEqual(len(json.loads(reloaded["flutter.user_rules"])), 2)

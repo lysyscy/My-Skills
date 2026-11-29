@@ -9,7 +9,6 @@ import argparse
 import json
 import os
 import pathlib
-import shutil
 import subprocess
 import sys
 import time
@@ -523,11 +522,6 @@ def cmd_import(args: argparse.Namespace) -> int:
         print(json.dumps({"dry_run": True, **summary}, ensure_ascii=False, indent=2))
         return 0
 
-    if args.backup:
-        backup_path = pathlib.Path(args.backup)
-        backup_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(prefs_path, backup_path)
-
     if not args.no_restart:
         stop_dengta()
 
@@ -582,10 +576,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.set_defaults(func=cmd_export)
 
     p_imp = sub.add_parser("import", help="Merge or replace rules from 【灯塔加速器规则备份】 text")
-    p_imp.add_argument("--input", help="Input backup text file (reads stdin if omitted)")
+    p_imp.add_argument("--input", help="Input backup text file (defaults to bundled references/rules.txt; '-' for stdin)")
     p_imp.add_argument("--replace", action="store_true", help="Replace existing rules instead of merging")
     p_imp.add_argument("--dry-run", action="store_true", help="Preview changes without modifying files")
-    p_imp.add_argument("--backup", help="Optional backup path for original shared_preferences.json")
     p_imp.add_argument("--no-restart", action="store_true", help="Skip stopping/restarting dengta.exe")
     p_imp.add_argument("--exe", help="Optional path to dengta.exe")
     p_imp.set_defaults(func=cmd_import)

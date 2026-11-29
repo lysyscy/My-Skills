@@ -22,9 +22,9 @@ Pick the branch matching the user's request:
    python scripts/sync_rules.py import --input <backup.txt> --dry-run
    ```
    Verify every target node name and custom exit name resolves against the local `shared_preferences.json`. If a custom exit name is missing locally, stop and ask the user to create that exit in BeaconLink first instead of writing a broken `exit` ID.
-2. Apply the merge (use `--replace` only when the user explicitly asks to overwrite instead of merge):
+2. Apply the update directly without creating any backup of `shared_preferences.json` (use `--replace` to overwrite with the target list instead of merging):
    ```bash
-   python scripts/sync_rules.py import --input <backup.txt> --backup <backup.json>
+   python scripts/sync_rules.py import --input <backup.txt>
    ```
    The script stops `dengta.exe` before writing, updates only rule keys (`flutter.split.on`, `flutter.split.services`, `flutter.split.rules`, `flutter.user_rules`), leaves login state, `native_device_id`, `ui_snapshot`, `custom_exits`, and proxy mode untouched, writes atomically, and relaunches `dengta.exe`.
 3. Verify the post-relaunch rule counts reported by the script match the expected counts.
@@ -33,5 +33,5 @@ Pick the branch matching the user's request:
 ## Completion criteria
 
 - **Export**: exact `【灯塔加速器规则备份】` block produced with no credentials (`custom_exits` passwords never printed).
-- **Windows import**: backup created, all targets resolved, post-relaunch `shared_preferences.json` counts verified, and the reconnect reminder stated.
+- **Windows import**: no backup file created, all targets resolved, post-relaunch `shared_preferences.json` counts verified, and the reconnect reminder stated.
 - **Mobile diff**: only net additions/deletions/target changes listed, plus a Clash-style bulk text block for `user_rules` import when custom rules changed.
