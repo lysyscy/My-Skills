@@ -4,16 +4,16 @@ description: Export, merge-import, diff, and archive BeaconLink (灯塔加速器
 disable-model-invocation: true
 ---
 
-Sync BeaconLink (灯塔加速器) `split.services`, `split.rules`, and `user_rules` through a copyable `【灯塔加速器规则备份】` text block. All automation runs via [sync_rules.py](scripts/sync_rules.py) using Python standard library only.
+Sync BeaconLink (灯塔加速器) `split.services`, `split.rules`, and `user_rules` through the bundled canonical rule baseline [rules.txt](references/rules.txt) (with built-in service presets archived in [builtin-presets.md](references/builtin-presets.md)). All automation runs via [sync_rules.py](scripts/sync_rules.py) using Python standard library only.
 
 ## Branch selection
 
 Pick the branch matching the user's request:
 
-1. **Export from Windows** → run `python scripts/sync_rules.py export` and return the text block verbatim for copying. Pass `--save-snapshot <path>` when the user wants a baseline for future diffs.
-2. **Import / merge into Windows** → preview first, then apply with process stop/restart.
+1. **Export from Windows** → run `python scripts/sync_rules.py export` (pass `--out references/rules.txt` to refresh the bundled baseline) and return the text block verbatim.
+2. **Import / deploy into Windows** → preview first, then apply with process stop/restart. When the user omits a custom text block, default to the bundled [rules.txt](references/rules.txt).
 3. **Generate mobile diff (Android wireless-debugging Shizuku / dsh-go)** → run `diff` against the phone's backup text or saved snapshot, then hand the incremental checklist and bulk-import block to the user. Read [format-and-mobile.md](references/format-and-mobile.md) for mobile entry constraints.
-4. **Archive built-in presets** → run `python scripts/sync_rules.py export-presets` to record active `split.presets` domains for future client migration.
+4. **Archive built-in presets** → run `python scripts/sync_rules.py export-presets --out references/builtin-presets.md` to refresh [builtin-presets.md](references/builtin-presets.md).
 
 ## Windows import procedure
 

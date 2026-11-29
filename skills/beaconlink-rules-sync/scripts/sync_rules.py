@@ -502,9 +502,19 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def default_bundled_rules_path() -> pathlib.Path:
+    return pathlib.Path(__file__).resolve().parents[1] / "references" / "rules.txt"
+
+
 def cmd_import(args: argparse.Namespace) -> int:
     prefs_path = pathlib.Path(args.prefs)
-    raw_text = pathlib.Path(args.input).read_text(encoding="utf-8") if args.input else sys.stdin.read()
+    if args.input == "-":
+        raw_text = sys.stdin.read()
+    elif args.input:
+        raw_text = pathlib.Path(args.input).read_text(encoding="utf-8")
+    else:
+        bundled = default_bundled_rules_path()
+        raw_text = bundled.read_text(encoding="utf-8") if bundled.exists() else sys.stdin.read()
     bundle = parse_backup_text(raw_text)
 
     if args.dry_run:
