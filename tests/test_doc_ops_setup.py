@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from setup_fixture import git, put
 
@@ -29,6 +30,44 @@ updated_at: 2026-01-01T12:00:00+00:00
 ---
 # Set up project
 """
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'Windows process inspection')
+class DocOpsProcessTests(unittest.TestCase):
+    def test_process_references_match_extended_length_paths_at_path_boundaries(self):
+        with patch.object(sys, 'path', [str(SCRIPTS), *sys.path]):
+            from doc_ops.processes import process_references
+
+        for path, extended in (
+            (Path(r'C:\Sample Worktrees\Feature'), r'\\?\c:\sample worktrees\FEATURE'),
+            (Path(r'\\Server\Share\Feature'), r'\\?\unc\server\SHARE\FEATURE'),
+        ):
+            forward_slashes = extended.replace('\\', '/')
+            commands = (
+                f'worker.exe "{path}"',
+                f'worker.exe --root="{extended}"',
+                f'worker.exe "{forward_slashes}/docs\\test.py"',
+                f'worker.exe "--root={extended}"',
+                f'powershell.exe -Command "Set-Location {path}"',
+                f'powershell.exe -Command "Set-Location {extended}"',
+                f'worker.exe "--build.root={extended}"',
+                f'worker.exe "{extended}-2\\docs"',
+                f'worker.exe "{path}-2\\docs"',
+                f'worker.exe "{extended} 2\\docs"',
+                f'worker.exe "--root={extended} 2\\docs"',
+                f'worker.exe "--build.root={extended} 2\\docs"',
+                f'worker.exe "{extended};old\\docs"',
+            )
+            processes = [
+                {'ProcessId': pid, 'Name': 'worker.exe', 'CommandLine': command}
+                for pid, command in enumerate(commands, start=1)
+            ]
+            output = subprocess.CompletedProcess([], 0, stdout=json.dumps(processes))
+            for candidate in (path, Path(extended)):
+                with self.subTest(candidate=str(candidate)), patch.object(subprocess, 'run', return_value=output):
+                    report = process_references([candidate])
+                    self.assertTrue(report['checked'], report)
+                    self.assertEqual([match['pid'] for match in report['matches']], [1, 2, 3, 4, 5, 6, 7])
 
 
 class DocOpsSetupTests(unittest.TestCase):
