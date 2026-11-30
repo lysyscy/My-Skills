@@ -27,6 +27,7 @@ def main(argv=None) -> int:
         command.add_argument('--root', type=Path, default=Path.cwd(), help='Git checkout root')
         if name == 'closeout-plan':
             command.add_argument('--out', type=Path, help='write the plan to a new JSON file')
+            command.add_argument('--strict', action='store_true', help='require the phase to be clear')
         if name == 'closeout-apply':
             command.add_argument('--plan', type=Path, required=True)
     args = parser.parse_args(argv)
@@ -41,13 +42,15 @@ def main(argv=None) -> int:
             result = inspect_entry(root, config, refresh=args.command == 'refresh')
         else:
             if args.command == 'closeout-plan':
-                result = plan(root, config)
+                result = plan(root, config, strict=args.strict)
                 if args.out:
                     with args.out.open('x', encoding='utf-8', newline='\n') as output:
                         output.write(json_text(result))
             else:
                 result = apply(root, config, read_json(args.plan))
         print(json_text(result), end='')
+        if args.command == 'closeout-plan' and args.strict and result.get('diagnostics'):
+            return 2
         return 0 if result['ok'] else 1
     except (KeyError, IndexError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
         print(json_text({'ok': False, 'diagnostics': [{'code': 'INPUT_OR_EXECUTION_ERROR', 'detail': str(error)}]}),

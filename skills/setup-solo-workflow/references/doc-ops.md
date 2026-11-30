@@ -45,15 +45,20 @@ python -B tools/audit/doc_ops.py check --config tools/audit/doc-ops.config.json
 
 在主检出中按实际情况填 `git.base`、`git.remote`、`git.worktree_root`。在 `closeout.worktrees` 逐一登记 `id`、`label`、`state`、`reason` 和需要的 `branch`。要退役时固定 `head`，只有核清消费者和线程后才设置 `consumers_checked` 和 `thread_bindings`。线程条目用 `id`、`state`，确认结束后用 `settled`。工作树登记 `runs` 时，每项给出运行 `id` 和 `location`（`primary` 或 `worktree`）。
 
-有预览消费者时配置 `closeout.preview_registries` 的仓库相对路径或 glob。登记用 `source_root` 指明源检出。旧登记可用指向已登记工作树的 `owner_path`，或从仓库内的原 owner 回执核实源。身份不明的登记会阻塞退役。Windows 可启用 `inspect_windows_processes` 补查进程命令行，仍需核实其他消费者。
+退出本地工作树和分支时，核对 `head` 已合入本地主线。省略 `git.remote` 或将它设为空字符串时，只核对本地。指定远端后，远端有同名分支时还须核对已合入远端主线。远端名称不存在或无法核实远端引用时，计划报告 `remote_error` 并阻塞退役，严格检查返回 1。
 
-项目已采用运行组时，在 `closeout.runs` 设置 `root` 和 `retention_days`。可用 `runtime` 指向目标项目内已部署的 `artifact_lifecycle.py`。省略时从文档操作入口相邻目录加载。按实际退出授权填 `release`，每项包含 `id`、`kind`、`owner`、`released_on` 和 `reason`。生命周期仍负责保留、消费状态和数据清理。
+有预览消费者时配置 `closeout.preview_registries` 的仓库相对路径或 glob。登记用 `source_root` 指明源目录，可以是已登记检出的根目录或子目录。旧登记可用指向已登记工作树的 `owner_path`，或从仓库内的原 owner 回执核实源。源目录位于待退役工作树内，或无法确认源目录归属时，计划阻塞退役。Windows 可启用 `inspect_windows_processes` 补查进程命令行，仍需核实其他消费者。
+
+项目已采用运行组时，在 `closeout.runs` 设置 `root` 和 `retention_days`。可用 `runtime` 指向目标项目内已部署的 `artifact_lifecycle.py`。省略时从文档操作入口相邻目录加载。按实际退出授权填 `release`，每项包含 `id`、`kind`、`owner`、`released_on` 和 `reason`。生命周期仍负责保留、消费状态和数据清理。应用退役前核对工作树中的运行回执，包括已经过期但仍有 hold 的证据。
 
 有发布回执时，`closeout.handoffs` 可登记待退役交接文件的 `path`、`sha256`、`saved_commit`、`run_id`、`action` 和 `reason`。工具核对回执、主线和 Markdown 引用。用 `closeout.retention` 分类发布目录时，配置登记文件 `path`、`schema_version`、`registry_field`、`rollback_field`、`directories`、`revision_prefix_length` 和 `dir_pattern`。分类结果只进入保留或复核清单。
 
 ```text
 python -B tools/audit/doc_ops.py closeout-plan --config tools/audit/doc-ops.config.json --out closeout.json
 python -B tools/audit/doc_ops.py closeout-apply --config tools/audit/doc-ops.config.json --plan closeout.json
+python -B tools/audit/doc_ops.py closeout-plan --config tools/audit/doc-ops.config.json --strict
 ```
 
-先看 `actions`、`blocked`、`retained`、`review`。取得针对这些动作的执行授权后才 apply。执行前工具重算计划，并在各动作前重验。遇 `PLAN_STALE` 重新生成并审查。若有部分完成，沿输出的 `applied` 和 `partial` 核实现场。再次计划时，已退出的动作应消失。
+从主检出生成普通计划，核对 `actions`、`blocked`、`retained`、`review` 和 `disk_orphans`，取得针对这些动作的执行授权后再 apply。`disk_orphans` 报告配置的工作树目录中已无 Git 登记的残留。归属未确认的目录只进入报告。已登记退役的工作树须核对残留文件与固定提交，并确认没有仍在保留的产物或消费者，才可续跑。
+
+执行前工具重算计划，并在各动作前重验。遇到 `PLAN_STALE` 或 `APPLY_STEP_FAILED`，根据 `applied`、`partial` 和错误详情核实现场，再生成和审查普通计划。最后运行 `--strict`。待执行动作、待核事项、磁盘孤儿或应退役但受阻的工作树使检查返回 1。工作树和分支已移除时，仍须处理退役声明中未完的任务、线程和消费者核对。已经明确在用且归属清楚的工作树可以保留。复核应退出的 Git 登记、目录和分支，并确认保留证据仍可读。
