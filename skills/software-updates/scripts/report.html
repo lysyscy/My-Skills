@@ -19,6 +19,10 @@
   h2 { font-size:1.25rem; line-height:1.4; }
   h3 { font-size:1.05rem; line-height:1.4; }
   .date { margin-top:.65rem; color:var(--muted); }
+  .batch-progress { margin-top:.7rem; color:var(--accent); font-size:1.3rem; font-weight:750; }
+  .batch-progress.pending { color:var(--warn); }
+  .batch-pending { margin:.45rem 0 0; padding-inline-start:1.25rem; overflow-wrap:anywhere; }
+  .batch-pending li + li { margin-top:.25rem; }
   .counts { display:flex; flex-wrap:wrap; gap:.45rem 1.35rem; margin-top:1rem; color:var(--muted); font-size:.9rem; }
   .counts strong { color:var(--ink); font-variant-numeric:tabular-nums; }
   .layout { display:grid; grid-template-columns:10rem minmax(0,1fr); grid-template-rows:auto 1fr; column-gap:2rem; padding-block:1.65rem 2.5rem; }
@@ -49,6 +53,7 @@
   th:nth-child(2) { width:18%; }
   th:nth-child(3),th:nth-child(4) { width:13%; }
   th:nth-child(6) { width:13%; }
+  .results-table th:nth-child(6) { width:30%; }
   tbody:last-child tr:last-child td,tbody:last-child tr:last-child th { border-bottom:0; }
   tbody tr:first-child:hover > * { background:#f3f8f3; }
   tr.candidate-row:target > * { background:var(--soft); }
@@ -58,6 +63,12 @@
   .version.target { color:var(--accent); font-weight:700; }
   .badge { display:inline-block; margin-top:.2rem; padding:.08rem .4rem; background:var(--soft); border-radius:.25rem; color:#225841; font-size:.75rem; }
   .badge.warning { background:var(--warn-bg); color:var(--warn); }
+  .result-status { display:inline-flex; align-items:center; gap:.38rem; max-width:100%; min-height:2.1rem; padding:.32rem .62rem; border:1px solid transparent; border-radius:.38rem; background:#edf1ec; font-size:1.05rem; font-weight:750; line-height:1.25; }
+  .result-status.complete { background:var(--accent); color:var(--white); }
+  .result-status.worktree { background:var(--soft); color:var(--accent); }
+  .result-status.pending { background:var(--warn-bg); color:var(--warn); }
+  .result-text { margin-top:.3rem; }
+  @media (forced-colors: active) { .result-status { border-color:CanvasText; } }
   .action-list { margin:0; padding-inline-start:1rem; }
   .action-list li + li { margin-top:.4rem; }
   .action-time { color:var(--muted); font-size:.8rem; font-weight:650; }
@@ -85,7 +96,8 @@
     tbody tr > :first-child { width:auto; }
     tbody tr > :nth-child(2) { width:auto; text-align:right; }
     tbody tr > :nth-child(n+3)::before { content:attr(data-label); display:block; font: .75rem/1.5 "Microsoft YaHei UI",sans-serif; color:var(--muted); }
-    .detail td { grid-column:1/-1; }
+    .candidate-row .result-cell, .candidate-row .result-note, .detail td { grid-column:1/-1; }
+    .candidate-row .result-note:empty { display:none; }
   }
   @media (max-width:34rem) { h1 { font-size:1.85rem; } }
 </style>
@@ -93,6 +105,8 @@
   <div class="masthead">
     <h1>软件更新报告</h1>
     <p class="date" id="date"></p>
+    <p class="batch-progress" id="batch-progress" hidden></p>
+    <ul class="batch-pending" id="batch-pending" hidden></ul>
     <div class="counts" id="counts"></div>
   </div>
 </header>
@@ -106,11 +120,23 @@
 <script>
   'use strict';
   const data = JSON.parse(document.getElementById('report-data').textContent);
+  const resultData = document.getElementById('result-data');
+  const results = resultData ? JSON.parse(resultData.textContent) : null;
   const report = document.getElementById('report-content');
   const navigation = document.getElementById('groups');
   const modern = data.schema === 2;
   const allRows = data.groups.flatMap(group => group.items);
-  const columns = [
+  const resultStatuses = {
+    completed: ['已完成', 'complete'],
+    installed: ['已安装到磁盘', 'worktree'],
+    pushed: ['已推送', 'complete'],
+    committed: ['已提交', 'worktree'],
+    local: ['本地已改', 'worktree'],
+    confirmed: ['已确认', 'complete'],
+    skipped: ['跳过或移出', ''],
+    pending: ['待处理', 'pending'],
+  };
+  const columns = results ? ['编号', '目标', '批前版本', '当时目标版本', '你留意一下', '本次结果'] : [
     '编号', '目标', '当前版本', '候选版本',
     ...(modern ? ['你留意一下', '我来处理'] : ['风险', '建议动作']),
   ];
@@ -220,13 +246,25 @@
     name.scope = 'row';
     add(row, 'td', item.current, 'version').dataset.label = columns[2];
     add(row, 'td', item.candidate, 'version target').dataset.label = columns[3];
-    const notice = add(row, 'td', modern ? item.notice ?? '—' : item.risk);
+    const outcome = results?.items[item.id];
+    const notice = outcome
+      ? add(row, 'td', outcome.note, 'result-note')
+      : add(row, 'td', modern ? item.notice ?? '—' : item.risk);
     notice.dataset.label = columns[4];
-    if (!modern && item.safe) add(add(notice, 'div'), 'span', '风险可控', 'badge');
-    const action = add(row, 'td', modern ? '' : item.action);
+    const action = outcome ? add(row, 'td', '', 'result-cell') : add(row, 'td', modern ? '' : item.action);
     action.dataset.label = columns[5];
-    if (modern) renderActions(action, item.actions, 'work');
-    if (!item.ready) add(add(action, 'div'), 'span', '未就绪', 'badge warning');
+    if (outcome) {
+      const [label, appearance] = resultStatuses[outcome.status];
+      const status = add(action, 'span', '', `result-status ${appearance}`);
+      if (appearance === 'complete' && !outcome.pending) add(status, 'span', '✓').setAttribute('aria-hidden', 'true');
+      add(status, 'span', label);
+      add(action, 'p', outcome.summary, 'result-text');
+      if (outcome.pending) add(action, 'p', outcome.pending, 'result-text');
+    } else {
+      if (!modern && item.safe) add(add(notice, 'div'), 'span', '风险可控', 'badge');
+      if (modern) renderActions(action, item.actions, 'work');
+      if (!item.ready) add(add(action, 'div'), 'span', '未就绪', 'badge warning');
+    }
     const button = add(action, 'button', '详情', 'detail-button');
     button.type = 'button';
     button.setAttribute('aria-label', `${item.id} ${item.target} 详情`);
@@ -242,7 +280,20 @@
       add(fields, 'dt', label);
       add(fields, 'dd', value);
     }
-    if (modern) {
+    if (outcome) {
+      const planNotice = modern ? item.notice : item.risk;
+      if (planNotice) {
+        add(fields, 'dt', '原计划提醒');
+        add(fields, 'dd', planNotice);
+      }
+      add(fields, 'dt', '原计划动作与核对办法');
+      if (modern) {
+        const actions = add(add(fields, 'dd'), 'ul', '', 'action-list');
+        for (const action of item.actions) add(actions, 'li', `${action.work} ${action.verify}`);
+      } else {
+        add(fields, 'dd', item.action);
+      }
+    } else if (modern) {
       add(fields, 'dt', '核对办法');
       renderActions(add(fields, 'dd'), item.actions, 'verify');
     }
@@ -260,23 +311,50 @@
     });
   }
 
-  document.getElementById('date').textContent = `${data.batch} · ${data.caption}`;
+  document.getElementById('date').textContent = `${data.batch} · ${results ? '本批结果' : data.caption}`;
   const counts = document.getElementById('counts');
-  const metrics = [
+  const resultCounts = {};
+  if (results) {
+    for (const {status} of Object.values(results.items)) resultCounts[status] = (resultCounts[status] ?? 0) + 1;
+  }
+  const metrics = results ? Object.entries(resultStatuses)
+    .filter(([status]) => resultCounts[status])
+    .map(([status, [label]]) => [resultCounts[status], label]) : [
     [allRows.filter(row => row.ready).length, '可进入验证'],
     [allRows.filter(row => !row.ready).length, '未就绪候选'],
     [data.current.length, '无更新记录'],
   ];
-  if (!modern) metrics.splice(1, 0, [allRows.filter(row => row.safe).length, '风险可控候选']);
+  if (!modern && !results) metrics.splice(1, 0, [allRows.filter(row => row.safe).length, '风险可控候选']);
   for (const [count, label] of metrics) {
     const part = add(counts, 'span');
     add(part, 'strong', String(count));
     part.append(` ${label}`);
   }
 
-  if (modern) {
-    renderDecisions(document.getElementById('decisions'), data.decisions);
-    if (data.operations.length) renderOperations(data.operations);
+  if (modern || results) {
+    const {decisions, operations} = results ?? data;
+    const summary = document.getElementById('decisions');
+    renderDecisions(summary, decisions);
+    if (results) {
+      const pending = allRows.filter(({id}) => results.items[id].status === 'pending' || results.items[id].pending);
+      const waiting = pending.length || decisions.length || operations.length;
+      const progress = document.getElementById('batch-progress');
+      progress.textContent = pending.length ? `还有 ${pending.length} 项待处理` : waiting ? '还有事项等你处理' : '✓ 本批已收尾';
+      progress.classList.toggle('pending', Boolean(waiting));
+      progress.hidden = false;
+      if (pending.length) {
+        const list = document.getElementById('batch-pending');
+        for (const {id, target} of pending) {
+          const outcome = results.items[id];
+          const entry = add(list, 'li');
+          add(entry, 'a', target).href = `#candidate-${id}`;
+          entry.append(` · ${outcome.pending ?? outcome.summary}`);
+        }
+        list.hidden = false;
+      }
+      add(summary, 'p', operations.length ? `有 ${operations.length} 项需要你操作。` : '本批无需你操作。', 'decision-scope');
+    }
+    if (operations.length) renderOperations(operations);
   }
 
   data.groups.forEach((group, index) => {
@@ -293,23 +371,28 @@
     wrapper.setAttribute('aria-labelledby', `${anchor}-title`);
     const table = add(wrapper, 'table');
     table.setAttribute('role', 'table');
+    if (results) table.className = 'results-table';
     const heading = add(add(table, 'thead'), 'tr');
     for (const label of columns) add(heading, 'th', label).scope = 'col';
     group.items.forEach(item => renderRow(table, item));
   });
 
-  if (modern) {
+  if (results) {
+    renderList('result-notes', '本批说明', results.notes ?? []);
+    if (modern) renderList('original-notices', '原计划提醒', data.notices, true);
+    else renderList('pending', '旧批次备注', data.pending, true);
+  } else if (modern) {
     renderList('notices', '你留意一下', data.notices);
     if (data.followups.length) renderFollowups(data.followups);
   } else {
     renderList('pending', '旧批次备注', data.pending);
   }
-  renderList('current', '确认无更新', data.current, true);
+  renderList('current', results ? '批前确认无更新' : '确认无更新', data.current, true);
 
   if (data.paused.length) {
     const paused = add(report, 'aside', '', 'other paused');
     paused.setAttribute('aria-labelledby', 'paused-heading');
-    add(paused, 'h2', '暂停更新').id = 'paused-heading';
+    add(paused, 'h2', results ? '批前就暂停的范围' : '暂停更新').id = 'paused-heading';
     add(paused, 'p', data.paused.join('；'));
   }
 </script>
