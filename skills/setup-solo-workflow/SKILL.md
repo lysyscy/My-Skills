@@ -15,7 +15,7 @@ disable-model-invocation: true
 5. 准备项目规则并核对宿主能读取项目入口，再切换项目入口。接入产物管理时，按[产物接入](references/artifact-lifecycle.md#setup部署与项目默认)部署固定版本配套工具到项目，日常命令使用项目已部署实现，核内容、来源及重复部署无变化。核链接、实际加载和相关检查。活动任务保持原基线，切换需在安全边界明确采用点。宿主全局规则缺失时，记录缺口并交宿主维护入口处理。
 6. 分别报告源模板、项目采用和宿主加载结果；一个项目更新不代表所有目标完成。保存、发布与安装按当次授权。
 
-项目需要派生状态页或阶段收尾时读 [文档操作](references/doc-ops.md)，需要目录归属、根目录白名单与保留检查时读 [目录治理](references/directory-governance.md)，接入静态检查和注释守卫时读 [代码守卫](references/code-guardrails.md)。日常收尾与目录核对融进默认交差流程，不要求新增人工口令；极简或纯文档仓保持零侵入，不装仓内钩子。
+项目需要派生状态页或阶段收尾时读 [文档操作](references/doc-ops.md)。选择目录治理档位、登记根文件或检查保留条件时读 [目录治理](references/directory-governance.md)。接入静态检查、注释守卫或制定废代码清理规则时读 [代码守卫](references/code-guardrails.md)。日常目录核对随交差自动执行。
 
 新建或改变环境时读 [环境接入](references/environment.md)；决定新产物落点时读 [目录设计](references/document-layout.md)；文档职责调整读 [文档职责](references/documentation.md)，维护文本读 [文档维护](references/document-maintenance.md)，专项迁移读 [迁移](references/document-migration.md)。这些是 setup 的接入方法，不是每次开发的必读链。
 

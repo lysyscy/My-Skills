@@ -22,6 +22,14 @@
 
 把 Ruff 加入开发依赖。按 [Ruff 示例](../templates/ruff-pyproject.example.toml) 合并 `pyproject.toml`，并用项目支持的 Python 版本设置 `target-version`。在提交钩子和 CI 调用 `ruff check`。使用 uv 的项目运行 `uv run ruff check`。修复根因或处理明确的异常，保留可诊断的失败。
 
+子目录的 `pyproject.toml` 不设 `cache-dir = ".venv/..."`。从仓库根显式传 `--config backend/pyproject.toml` 时，Ruff 按当前目录解析相对路径，会在根创建 `.venv/`。需要固定位置时，在根 `ruff.toml` 指定缓存路径。沿用默认缓存时，在 `directory-manifest.json` 登记实际目录（如 `backend/.ruff_cache`）。一次性检查可用 `--no-cache`。
+
+## 废代码清理边界
+
+删除纯技术代码前，用跨文件 AST、类型检查和调用或注册关系核实没有消费者。
+涉及业务路由、功能或数据表时，用业务人员能理解的话说明会失去哪项能力或数据，取得负责人明确同意后再删除。
+退役端点前，把旧测试中仍有效的业务断言迁到现行入口并跑通。每轮删除后重查新暴露的无用代码，直到新增项为零。
+
 ## 新改动的注释
 
 在 pre-commit 执行 `python -B tools/audit/comment_guard.py --staged`，它读取暂存内容，只检查新增或改动行。CI 可用 `--diff <比较基线>` 对照 PR 基线或推送前提交。手工检查用 `--diff` 对比 `HEAD`，包括未忽略的未跟踪源码。全文件排查用 `--files <路径...>`。
