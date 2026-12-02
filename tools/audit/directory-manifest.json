@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "hard_protected": [
+    ".git",
+    ".artifacts"
+  ],
+  "root_files": [
+    ".gitattributes",
+    ".gitignore",
+    ".python-version",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "pyproject.toml",
+    "README.md",
+    "skill-package.json",
+    "uv.lock"
+  ],
+  "directories": [
+    {
+      "path": ".artifacts",
+      "owner": "运行负责人",
+      "class": "artifact",
+      "git_policy": "local",
+      "manager": "项目产物运行时",
+      "retention": "runs/ 由 Git 忽略，保留已登记产物，旧运行沿用原保留记录",
+      "exit_condition": "运行负责人核对登记、租约和旧运行的恢复用途后结项",
+      "apply_eligible": false
+    },
+    {
+      "path": ".git",
+      "owner": "Git",
+      "class": "metadata",
+      "git_policy": "local",
+      "manager": "git",
+      "retention": "随本地仓库保留提交与索引",
+      "exit_condition": "由 Git 维护",
+      "apply_eligible": false
+    },
+    {
+      "path": ".github",
+      "owner": "个人技能包维护者",
+      "class": "source",
+      "git_policy": "tracked",
+      "manager": "none",
+      "retention": "保存 GitHub Actions 核验流程",
+      "exit_condition": "核验入口退役或迁移后移除",
+      "apply_eligible": false
+    },
+    {
+      "path": ".ruff_cache",
+      "owner": "开发环境维护者",
+      "class": "cache",
+      "git_policy": "ignored",
+      "manager": "Ruff",
+      "retention": "供 Ruff 复用本地检查结果",
+      "exit_condition": "由 Ruff 或开发环境维护者重建",
+      "apply_eligible": false
+    },
+    {
+      "path": ".scratch",
+      "owner": "任务负责人",
+      "class": "work",
+      "git_policy": "local",
+      "manager": "任务负责人",
+      "retention": "活动任务的 Markdown 和未决材料保留到交接或结项",
+      "exit_condition": "结论归入正式文件后按任务退出规则核查",
+      "apply_eligible": false
+    },
+    {
+      "path": ".venv",
+      "owner": "开发环境维护者",
+      "class": "environment",
+      "git_policy": "ignored",
+      "manager": "uv",
+      "retention": "供本项目的 Python 工具和测试使用",
+      "exit_condition": "停用环境或按 uv.lock 重建时由维护者处理",
+      "apply_eligible": false
+    },
+    {
+      "path": "docs",
+      "owner": "项目维护者",
+      "class": "source",
+      "git_policy": "tracked",
+      "manager": "none",
+      "retention": "保存现行项目规则和参考资料",
+      "exit_condition": "迁移引用后由文档维护者归档或移除",
+      "apply_eligible": false
+    },
+    {
+      "path": "ops",
+      "owner": "仓库维护者",
+      "class": "hold",
+      "git_policy": "local",
+      "manager": "仓库维护者",
+      "retention": "保留现有空目录，具体用途待确认",
+      "exit_condition": "仓库维护者确认归属和退役条件后处置",
+      "apply_eligible": false
+    },
+    {
+      "path": "skills",
+      "owner": "个人技能包维护者",
+      "class": "source",
+      "git_policy": "tracked",
+      "manager": "none",
+      "retention": "保存各技能可独立分发的维护源",
+      "exit_condition": "技能退役并迁移使用方后移除",
+      "apply_eligible": false
+    },
+    {
+      "path": "tests",
+      "owner": "项目维护者",
+      "class": "source",
+      "git_policy": "tracked",
+      "manager": "none",
+      "retention": "保留覆盖在用功能的测试和夹具",
+      "exit_condition": "功能退役或替代测试生效后移除",
+      "apply_eligible": false
+    },
+    {
+      "path": "tools",
+      "owner": "个人技能包维护者",
+      "class": "source",
+      "git_policy": "tracked",
+      "manager": "none",
+      "retention": "保存包核验、工具入口和目录审计清单",
+      "exit_condition": "替代相应维护或验证入口后移除",
+      "apply_eligible": false
+    }
+  ]
+}
