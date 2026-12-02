@@ -363,7 +363,6 @@ def evaluate(value, files, now):
 def delete_inventory(record, files, value, now):
     value['state'] = 'deleting'
     atomic(record, value)
-    # No recursive delete: remove only sealed members. Recheck each file.
     for rel, digest in value['inventory'].items():
         item = safe(files / rel)
         if not item.is_relative_to(files) or '..' in Path(rel).parts:
