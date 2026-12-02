@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 from datetime import date, datetime
+from fnmatch import fnmatchcase
 from importlib.util import source_from_cache
 import json
 import os
@@ -51,6 +52,12 @@ class Manifest:
     rules: dict[PurePosixPath, DirectoryRule]
     hard_protected: tuple[PurePosixPath, ...]
     releases: ReleaseRegistry | None
+    root_files: tuple[str, ...] | None = None
+
+
+def root_file_allowed(name: str, patterns: tuple[str, ...]) -> bool:
+    folded = name.casefold()
+    return any(fnmatchcase(folded, pattern.casefold()) for pattern in patterns)
 
 
 def git(root: Path, *args: str, staged: bool = False) -> bytes:
@@ -133,7 +140,25 @@ def load_manifest(root: Path, path: PurePosixPath, *, staged: bool = False) -> M
                                    entry['key'])
         if releases.directory not in rules:
             raise ValueError('发布目录必须在清单中登记')
-    return Manifest(rules, hard_protected, releases)
+    raw_root_files = manifest.get('root_files')
+    root_files: tuple[str, ...] | None = None
+    if raw_root_files is not None:
+        if not isinstance(raw_root_files, list):
+            raise ValueError('root_files 必须为文件名或通配符数组')
+        seen_root: set[str] = set()
+        cleaned: list[str] = []
+        for item in raw_root_files:
+            if (not isinstance(item, str) or not item.strip()
+                    or any(char in item for char in '/\\:\0[]<>|"')
+                    or item in {'.', '..'} or item.endswith(('.', ' '))):
+                raise ValueError(f'根目录白名单项无效：{item}')
+            key = item.casefold()
+            if key in seen_root:
+                raise ValueError(f'根目录白名单重复：{item}')
+            seen_root.add(key)
+            cleaned.append(item)
+        root_files = tuple(cleaned)
+    return Manifest(rules, hard_protected, releases, root_files)
 
 
 def staged_check(root: Path, manifest: PurePosixPath) -> int:
@@ -144,14 +169,23 @@ def staged_check(root: Path, manifest: PurePosixPath) -> int:
     if not files:
         print('OK 暂存目录检查')
         return 0
-    rules = load_manifest(root, manifest, staged=True).rules
+    loaded = load_manifest(root, manifest, staged=True)
+    rules = loaded.rules
     unknown = sorted({path.parts[0] for path in files if len(path.parts) > 1
                       and ((rule := rules.get(PurePosixPath(path.parts[0]))) is None or rule.category == 'residue')})
     for name in unknown:
         print(f'ERROR {name} 未登记为仓库顶层目录。请选用现有目录或同时暂存目录清单。')
-    if not unknown:
+    unknown_root: list[str] = []
+    if loaded.root_files is not None:
+        unknown_root = sorted({
+            path.parts[0] for path in files
+            if len(path.parts) == 1 and not root_file_allowed(path.parts[0], loaded.root_files)
+        })
+        for name in unknown_root:
+            print(f'ERROR {name} 未登记为仓库根目录允许文件。请放入已有目录或同时暂存目录清单。')
+    if not unknown and not unknown_root:
         print('OK 暂存目录检查')
-    return int(bool(unknown))
+    return int(bool(unknown or unknown_root))
 
 
 def lstat(path: Path) -> os.stat_result | None:
@@ -257,6 +291,7 @@ class WorkspaceAudit:
         self.protection = {path.as_posix().casefold(): rule for path, rule in self.rules.items()}
         self.hard_protected = manifest.hard_protected
         self.releases = manifest.releases
+        self.root_files = manifest.root_files
         if self.releases:
             self.hard_protected += (PurePosixPath(self.releases.directory.as_posix().casefold()),)
         self.apply = apply
@@ -274,6 +309,18 @@ class WorkspaceAudit:
                                                 and rule is not None and not rule.protected):
                 guidance = rule.guidance if rule else '请选用现有目录或更新目录清单'
                 self.error(name, f'未登记的目录。{guidance}。')
+
+    def check_root_files(self) -> None:
+        if self.root_files is None:
+            return
+        for child in sorted(self.root.iterdir(), key=lambda item: item.name.casefold()):
+            if child.name == '.git':
+                continue
+            info = lstat(child)
+            if info is None or stat.S_ISDIR(info.st_mode):
+                continue
+            if not root_file_allowed(child.name, self.root_files):
+                self.error(PurePosixPath(child.name), '未登记的根目录散件。请迁入正式目录、清理或更新目录清单。')
 
     def check_retention(self, path: Path, rule: DirectoryRule) -> None:
         relative = PurePosixPath(path.relative_to(self.root).as_posix())
@@ -378,6 +425,7 @@ class WorkspaceAudit:
 
     def run(self) -> int:
         self.check_children(self.root, PurePosixPath('.'))
+        self.check_root_files()
         for relative, rule in self.rules.items():
             if relative == CACHE_RULE:
                 continue

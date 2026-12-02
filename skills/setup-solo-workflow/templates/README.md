@@ -20,6 +20,4 @@
 
 上述三个工具模块可独立部署。用 [工具部署器](../scripts/deploy_workflow_tools.py) 指定 `--project <项目根> --revision <已验证的完整源提交> --module <模块>`，可重复传 `--module`。模块名为 `doc-ops`、`directory-governance` 和 `code-guardrails`。默认预览，加 `--apply` 才写入 `tools/audit/`。每个模块的部署记录绑定源版本及文件摘要。项目配置和模板采用由各项目维护。保留独有修改并先解决冲突，再重新计划。
 
-无项目任务可将资源模块部署到宿主约定的按需入口；仅新增运行产物时消费。该入口须指向实际已登记个人运行区与可用工具；尚未接入时说明并保留现状，不把模板存在当作接入完成，也不使普通任务回读模板。
-
-早期的 [宿主共同规则模板](host-instructions.md) 供沿用旧版的固定任务查阅。当前宿主全局规则由独立的宿主维护入口管理。
+共享宿主全局规则由 `My-Skills/docs/agents/host-rules.md` 经 Magpie 统一同步，不再通过本目录模板下发；无明确项目不另建个人运行区。

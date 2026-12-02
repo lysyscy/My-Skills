@@ -1,6 +1,7 @@
 {
   "version": 1,
   "hard_protected": [".git", ".artifacts", "data"],
+  "root_files": ["README.md", "AGENTS.md", ".gitignore", ".gitattributes"],
   "directories": [
     {
       "path": ".git", "owner": "Git", "class": "metadata", "git_policy": "local",
