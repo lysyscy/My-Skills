@@ -28,7 +28,6 @@ def context(project):
 
 
 def scripts(skill):
-    # The Skills Manager deployment itself can be a link; it is read-only here.
     skill = Path(skill).resolve(strict=True)
     build = skill / 'scripts/build.mjs'
     feedback = skill / 'scripts/apply-feedback.mjs'
