@@ -101,13 +101,13 @@ class SoftwareUpdatesReportTests(unittest.TestCase):
         self.input = Path(directory.name) / "batch.json"
         self.output = Path(directory.name) / "report.html"
 
-    def run_report(self, plan):
-        return self.run_report_json(json.dumps(plan, ensure_ascii=False))
+    def run_report(self, plan, *options):
+        return self.run_report_json(json.dumps(plan, ensure_ascii=False), *options)
 
-    def run_report_json(self, payload):
+    def run_report_json(self, payload, *options):
         self.input.write_text(payload, encoding="utf-8")
         return subprocess.run(
-            [sys.executable, str(RENDERER), str(self.input), str(self.output)],
+            [sys.executable, str(RENDERER), str(self.input), str(self.output), *map(str, options)],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -233,6 +233,37 @@ class SoftwareUpdatesReportTests(unittest.TestCase):
         run = self.run_report(batch_plan())
         self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
         self.assertEqual(self.output.read_bytes(), b"existing output")
+
+    def test_unexecuted_mail_candidate_cannot_be_skipped_without_exclusion_reason(self):
+        plan = batch_plan_v2()
+        plan["groups"][0]["items"][0].update(
+            id="U8", target="mail-mcp", current="0.7.2", candidate="0.7.3", ready=True,
+        )
+        plan["operations"] = []
+        self.render(plan)
+        original = self.output.read_bytes()
+        results_path = self.input.with_name("results.json")
+        item = {"status": "skipped", "summary": "0.7.3 是核对到的新候选。现用 mail-mcp 服务仍是 0.7.2。"}
+        results = {"schema": 1, "batch": plan["batch"], "items": {"U8": item}, "decisions": [], "operations": []}
+        for fields, error in (
+            ({}, "U8.exclusion_reason"),
+            ({"exclusion_reason": " \t"}, "U8.exclusion_reason"),
+            ({"exclusion_reason": "用户明确移除", "pending": "等待安装"}, "U8.pending"),
+        ):
+            with self.subTest(fields=fields):
+                results["items"]["U8"] = dict(item, **fields)
+                results_path.write_text(json.dumps(results, ensure_ascii=False), encoding="utf-8")
+                run = self.run_report(plan, "--results", results_path, "--update-existing")
+                self.assertEqual(run.returncode, 2, run.stdout + run.stderr)
+                self.assertIn(error, run.stderr)
+                self.assertIn("pending", run.stderr)
+                self.assertEqual(self.output.read_bytes(), original)
+
+        results["items"]["U8"] = dict(item, status="pending", pending="等待安装")
+        results_path.write_text(json.dumps(results, ensure_ascii=False), encoding="utf-8")
+        run = self.run_report(plan, "--results", results_path, "--update-existing")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("等待安装", self.output.read_text(encoding="utf-8"))
 
     def test_v2_requires_current_arrays_and_rejects_pending(self):
         for field in ("decisions", "operations", "notices", "followups"):

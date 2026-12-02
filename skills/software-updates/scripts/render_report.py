@@ -213,7 +213,7 @@ def load_results(path, batch):
     require_object(results['items'], 'result items', ids)
     for identifier, entry in results['items'].items():
         label = f'result {identifier}'
-        require_object(entry, label, {'status', 'summary'}, ('note', 'pending'))
+        require_object(entry, label, {'status', 'summary'}, ('note', 'pending', 'exclusion_reason'))
         require_text(entry['status'], f'{label}.status')
         if entry['status'] not in RESULT_STATES:
             raise ValueError(f'{label}.status is unknown: {entry["status"]!r}')
@@ -221,6 +221,15 @@ def load_results(path, batch):
         for field in ('note', 'pending'):
             if field in entry:
                 require_text(entry[field], f'{label}.{field}')
+        if entry['status'] == 'skipped':
+            require_text(
+                entry.get('exclusion_reason'),
+                f'{label}.exclusion_reason for skipped (use pending for work still in scope)',
+            )
+            if 'pending' in entry:
+                raise ValueError(f'{label}.pending requires an in-scope status (use pending for unfinished work)')
+        elif 'exclusion_reason' in entry:
+            raise ValueError(f'{label}.exclusion_reason requires skipped status')
     for key in ('decisions', 'operations'):
         validate_user_actions(results[key], key, ids)
     notes = results.get('notes', [])

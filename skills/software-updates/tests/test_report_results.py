@@ -118,6 +118,7 @@ class ReportResultsTests(unittest.TestCase):
     def test_partial_completion_keeps_the_plan_and_surfaces_unverified_steps(self):
         restart = "进程仍为 1.0。重启后核对实际加载版本。"
         deploy = "生产部署未验证。部署后核对运行版本及健康检查。"
+        exclusion = "用户明确将 <旧版插件> 移出本批。"
         self.batch = {
             "schema": 2,
             "batch": self.batch["batch"],
@@ -139,7 +140,10 @@ class ReportResultsTests(unittest.TestCase):
         self.results["items"] = {
             "APP-1": {"status": "installed", "summary": "磁盘已安装 1.1", "pending": restart},
             "APP-2": {"status": "pushed", "summary": "远端 main 已回读提交 1273abc", "pending": deploy},
+            "APP-3": {"status": "skipped", "summary": "按本批范围排除", "exclusion_reason": exclusion},
         }
+        items = self.batch["groups"][0]["items"]
+        items.append(dict(items[0], id="APP-3", target="旧版插件"))
         self.write_json(self.batch_path, self.batch)
         run = self.render()
         self.assertEqual(run.returncode, 0, run.stderr)
@@ -197,8 +201,10 @@ class ReportResultsTests(unittest.TestCase):
         for text in ("还有 2 项待处理", "桌面客户端", restart, "工作台依赖", deploy):
             self.assertIn(text, displayed["header"])
         self.assertNotIn("本批已收尾", displayed["header"])
+        self.assertNotIn(exclusion, displayed["header"])
         for text in ("已安装到磁盘", "磁盘已安装 1.1", restart, "已推送", "远端 main 已回读提交 1273abc", deploy):
             self.assertIn(text, displayed["table"])
+        self.assertIn(f"排除依据 · {exclusion}", displayed["table"])
 
 
 if __name__ == "__main__":

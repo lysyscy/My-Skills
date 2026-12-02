@@ -265,6 +265,7 @@
       if (appearance === 'complete' && !outcome.pending) add(status, 'span', '✓').setAttribute('aria-hidden', 'true');
       add(status, 'span', label);
       add(action, 'p', outcome.summary, 'result-text');
+      if (outcome.exclusion_reason) add(action, 'p', `排除依据 · ${outcome.exclusion_reason}`, 'result-text');
       if (outcome.pending) add(action, 'p', outcome.pending, 'result-text');
     } else {
       if (!modern && item.safe) add(add(notice, 'div'), 'span', '风险可控', 'badge');
