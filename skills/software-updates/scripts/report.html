@@ -253,6 +253,12 @@
     notice.dataset.label = columns[4];
     const action = outcome ? add(row, 'td', '', 'result-cell') : add(row, 'td', modern ? '' : item.action);
     action.dataset.label = columns[5];
+    const highlight = item.details['重点更新'];
+    if (highlight) {
+      const summary = add(action, 'p', '', 'result-text');
+      add(summary, 'strong', '重点更新');
+      summary.append(' · ', highlight);
+    }
     if (outcome) {
       const [label, appearance] = resultStatuses[outcome.status];
       const status = add(action, 'span', '', `result-status ${appearance}`);
@@ -277,6 +283,7 @@
     cell.colSpan = columns.length;
     const fields = add(cell, 'dl');
     for (const [label, value] of Object.entries(item.details)) {
+      if (label === '重点更新') continue;
       add(fields, 'dt', label);
       add(fields, 'dd', value);
     }
