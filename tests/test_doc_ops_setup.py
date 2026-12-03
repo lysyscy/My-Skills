@@ -279,6 +279,26 @@ class DocOpsSetupTests(unittest.TestCase):
         self.assertEqual(evidence.read_text(encoding='utf-8'), 'unregistered evidence')
         self.assertIn(str(path).replace('\\', '/'), git(self.repo, 'worktree', 'list', '--porcelain'))
 
+    def test_strict_closeout_reports_evidence_in_registered_worktree_without_owner(self):
+        path = self.declare_tree()
+        self.config['closeout']['worktrees'] = []
+        self.write_config()
+        area = path / '.artifacts/runs'
+        runtime = SCRIPTS / 'artifact_lifecycle.py'
+        self.python(runtime, 'enroll', '--root', area, '--project', path)
+        self.python(runtime, 'register', '--root', area, '--group', 'local-proof', '--kind', 'evidence',
+                    '--owner', 'fixture', '--reason', 'acceptance evidence')
+
+        report = self.doc_ops('closeout-plan', '--strict', code=1)
+        self.assertEqual(report['actions'], [])
+        self.assertEqual(report['disk_orphans'], [])
+        item, = report['review']
+        self.assertEqual((item['id'], item['reason']), (path.name, 'unknown-worktree-ownership'))
+        self.assertEqual(item['protected_runs'], [{
+            'code': 'WORKTREE_LOCAL_RUN_RETAINED', 'run_id': 'local-proof', 'state': 'active',
+            'expires_at': None, 'record': str(area / 'local-proof/run.json'),
+        }])
+
     def test_closeout_apply_rejects_incomplete_strict_plan(self):
         path = self.declare_tree()
         plan = self.workspace / 'incomplete.json'
