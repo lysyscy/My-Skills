@@ -24,5 +24,3 @@ disable-model-invocation: true
 产物生命周期接入与通用工具配置见 [产物生命周期](references/artifact-lifecycle.md)；接入仅面向已明确采用的项目，不自动清理旧材料、不接管未登记目录，也不替工作站直接安装定时调度。
 
 项目使用Impeccable且本次接入其过程产物时，按[Impeccable适配](references/impeccable-artifacts.md)部署并验证原生路径与登记/消费/收尾链。
-
-项目使用smyw且本次接入其过程产物时，按[smyw适配](references/smyw-artifacts.md)部署并验证登记、当前上游构建/反馈及结项链；不改外部技能或自动接管旧预览。
