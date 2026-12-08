@@ -1,54 +1,68 @@
 【灯塔加速器规则备份】
+# 代理模式说明：使用灯塔自带「智能模式（绕过国内）」，海外流量默认走代理，自定义规则仅维护直连例外。
+# 灯塔自带服务预设的完整域名清单见同目录 builtin-presets.md。
 流量分流：已开启
 
 【服务分流】
+# 灯塔自带内置服务（官方维护域名，共 6 项）
 ChatGPT | 链式代理·美国家宽2
 Gemini | 链式代理·美国家宽2
 Claude | 链式代理·美国家宽2
 YouTube | 链式代理·美国家宽2
+谷歌 | 链式代理·美国家宽2
+Antigravity | 链式代理·美国家宽2
 
 【流量分流：自定义域名】
 格式：匹配类型 | 内容 | 节点
 
-域名及子域名 | google.com | 链式代理·美国家宽2
-域名及子域名 | googleapis.com | 链式代理·美国家宽2
-域名及子域名 | gstatic.com | 链式代理·美国家宽2
-域名及子域名 | googleusercontent.com | 链式代理·美国家宽2
-域名及子域名 | googleplay.com | 链式代理·美国家宽2
+# === Google 补充（灯塔「谷歌」预设未收录，4 条）===
 域名及子域名 | xn--ngstr-lra8j.com | 链式代理·美国家宽2
-域名及子域名 | gvt1.com | 链式代理·美国家宽2
-域名及子域名 | gvt2.com | 链式代理·美国家宽2
 域名及子域名 | gvt3.com | 链式代理·美国家宽2
-域名及子域名 | android.com | 链式代理·美国家宽2
 域名及子域名 | pki.goog | 链式代理·美国家宽2
-域名及子域名 | g.co | 链式代理·美国家宽2
-域名及子域名 | goo.gl | 链式代理·美国家宽2
-域名及子域名 | gmail.com | 链式代理·美国家宽2
-域名及子域名 | googlemail.com | 链式代理·美国家宽2
 域名及子域名 | google.dev | 链式代理·美国家宽2
-域名及子域名 | withgoogle.com | 链式代理·美国家宽2
-域名及子域名 | 1e100.net | 链式代理·美国家宽2
-域名及子域名 | recaptcha.net | 链式代理·美国家宽2
+
+# === OpenAI / ChatGPT 补充（12 条）===
 域名及子域名 | openai.org | 链式代理·美国家宽2
 域名及子域名 | openaimerge.com | 链式代理·美国家宽2
 域名及子域名 | workos.com | 链式代理·美国家宽2
 域名及子域名 | workoscdn.com | 链式代理·美国家宽2
 域名及子域名 | workos.imgix.net | 链式代理·美国家宽2
 域名及子域名 | o207216.ingest.sentry.io | 链式代理·美国家宽2
-域名及子域名 | o33249.ingest.us.sentry.io | 链式代理·美国家宽2
 域名及子域名 | rum.browser-intake-datadoghq.com | 链式代理·美国家宽2
 域名及子域名 | intercom.io | 链式代理·美国家宽2
 域名及子域名 | intercomcdn.com | 链式代理·美国家宽2
 域名及子域名 | auth0.com | 链式代理·美国家宽2
 域名及子域名 | arkoselabs.com | 链式代理·美国家宽2
 域名及子域名 | funcaptcha.com | 链式代理·美国家宽2
+
+# === Claude / Anthropic & 风控认证补充（25 条）===
 域名及子域名 | ant.dev | 链式代理·美国家宽2
 域名及子域名 | anthropic.team | 链式代理·美国家宽2
 域名及子域名 | antspace.dev | 链式代理·美国家宽2
 域名及子域名 | chatbotclaude.com | 链式代理·美国家宽2
 域名及子域名 | claudestudio.com | 链式代理·美国家宽2
-域名及子域名 | http-intake.logs.us5.datadoghq.com | 链式代理·美国家宽2
-域名及子域名 | o1158394.ingest.us.sentry.io | 链式代理·美国家宽2
+域名及子域名 | claude.app | 链式代理·美国家宽2
+域名及子域名 | claude.site | 链式代理·美国家宽2
+域名及子域名 | claudeacademy.com | 链式代理·美国家宽2
+域名及子域名 | claude.new | 链式代理·美国家宽2
+域名及子域名 | claudepages.dev | 链式代理·美国家宽2
+域名及子域名 | anthropic-com.ghost.io | 链式代理·美国家宽2
+域名及子域名 | anthropic.com.cdn.cloudflare.net | 链式代理·美国家宽2
+域名及子域名 | hcaptcha.com | 链式代理·美国家宽2
+域名及子域名 | challenges.cloudflare.com | 链式代理·美国家宽2
+域名及子域名 | intercomassets.com | 链式代理·美国家宽2
+域名及子域名 | intercom-messenger.com | 链式代理·美国家宽2
+域名及子域名 | us5.datadoghq.com | 链式代理·美国家宽2
+域名及子域名 | browser-intake-us5-datadoghq.com | 链式代理·美国家宽2
+域名及子域名 | r.stripe.com | 链式代理·美国家宽2
+域名及子域名 | us.sentry.io | 链式代理·美国家宽2
+域名及子域名 | siftscience.com | 链式代理·美国家宽2
+域名及子域名 | withpersona.com | 链式代理·美国家宽2
+域名及子域名 | yoti.com | 链式代理·美国家宽2
+域名及子域名 | statsigapi.net | 链式代理·美国家宽2
+域名及子域名 | usefathom.com | 链式代理·美国家宽2
+
+# === X / Twitter / xAI（15 条）===
 域名里包含 | twitter | 链式代理·美国家宽2
 域名里包含 | twimg | 链式代理·美国家宽2
 域名及子域名 | x.com | 链式代理·美国家宽2
@@ -57,11 +71,15 @@ YouTube | 链式代理·美国家宽2
 域名及子域名 | periscope.tv | 链式代理·美国家宽2
 域名及子域名 | twttr.com | 链式代理·美国家宽2
 域名及子域名 | twttr.net | 链式代理·美国家宽2
+域名及子域名 | twtrdns.net | 链式代理·美国家宽2
+域名及子域名 | twvid.com | 链式代理·美国家宽2
 域名及子域名 | cms-twdigitalassets.com | 链式代理·美国家宽2
 域名及子域名 | vine.co | 链式代理·美国家宽2
 域名及子域名 | x.ai | 链式代理·美国家宽2
 域名及子域名 | grok.com | 链式代理·美国家宽2
 域名及子域名 | xai.com | 链式代理·美国家宽2
+
+# === Meta / Facebook / Instagram / WhatsApp 域名（32 条）===
 域名里包含 | facebook | 链式代理·美国家宽2
 域名里包含 | fbcdn | 链式代理·美国家宽2
 域名里包含 | fbsbx | 链式代理·美国家宽2
@@ -94,6 +112,33 @@ YouTube | 链式代理·美国家宽2
 域名及子域名 | oculuscdn.com | 链式代理·美国家宽2
 域名及子域名 | accountkit.com | 链式代理·美国家宽2
 域名及子域名 | fbaddins.com | 链式代理·美国家宽2
+
+# === Meta / Facebook / Instagram / WhatsApp IP 段（23 条）===
+IP | 31.13.24.0/21 | 链式代理·美国家宽2
+IP | 31.13.64.0/18 | 链式代理·美国家宽2
+IP | 45.64.40.0/22 | 链式代理·美国家宽2
+IP | 57.141.0.0/20 | 链式代理·美国家宽2
+IP | 57.141.16.0/21 | 链式代理·美国家宽2
+IP | 57.141.24.0/23 | 链式代理·美国家宽2
+IP | 57.144.0.0/14 | 链式代理·美国家宽2
+IP | 66.220.144.0/20 | 链式代理·美国家宽2
+IP | 69.63.176.0/20 | 链式代理·美国家宽2
+IP | 69.171.224.0/19 | 链式代理·美国家宽2
+IP | 74.119.76.0/22 | 链式代理·美国家宽2
+IP | 102.132.96.0/20 | 链式代理·美国家宽2
+IP | 103.4.96.0/22 | 链式代理·美国家宽2
+IP | 129.134.0.0/16 | 链式代理·美国家宽2
+IP | 147.75.208.0/20 | 链式代理·美国家宽2
+IP | 157.240.0.0/16 | 链式代理·美国家宽2
+IP | 163.70.128.0/17 | 链式代理·美国家宽2
+IP | 163.77.128.0/17 | 链式代理·美国家宽2
+IP | 173.252.64.0/18 | 链式代理·美国家宽2
+IP | 179.60.192.0/22 | 链式代理·美国家宽2
+IP | 185.60.216.0/22 | 链式代理·美国家宽2
+IP | 185.89.216.0/22 | 链式代理·美国家宽2
+IP | 204.15.20.0/22 | 链式代理·美国家宽2
+
+# === Binance（15 条）===
 域名里包含 | binance | 台北#3
 域名里包含 | saasexch | 台北#3
 域名里包含 | bsappapi | 台北#3
@@ -105,8 +150,12 @@ YouTube | 链式代理·美国家宽2
 域名里包含 | bmwweb | 台北#3
 域名里包含 | nftstatic | 台北#3
 域名里包含 | zftksc | 台北#3
+域名里包含 | suitechsui | 台北#3
+域名里包含 | marketwebb | 台北#3
 域名及子域名 | bnbzh.ac | 台北#3
 域名及子域名 | d3sknckuh1o9tg.cloudfront.net | 台北#3
+
+# === Bybit（14 条）===
 域名里包含 | bybit | 悉尼#1
 域名及子域名 | byapis.com | 悉尼#1
 域名及子域名 | byapps.net | 悉尼#1
@@ -117,6 +166,7 @@ YouTube | 链式代理·美国家宽2
 域名及子域名 | bybdc6.com | 悉尼#1
 域名及子域名 | byabcde.com | 悉尼#1
 域名及子域名 | bytick.com | 悉尼#1
+域名及子域名 | byffbb.com | 悉尼#1
 域名及子域名 | ffbbbdc6d3c353211fe2ba39c9f744cd.com | 悉尼#1
 域名及子域名 | ffe390afd658c19dcbf707e0597b846d.de | 悉尼#1
 域名及子域名 | wsot2022.com | 悉尼#1
@@ -124,139 +174,7 @@ YouTube | 链式代理·美国家宽2
 【自定义规则】
 格式：匹配类型 | 内容 | 动作
 
-域名及子域名 | google.com | 代理
-域名及子域名 | googleapis.com | 代理
-域名及子域名 | gstatic.com | 代理
-域名及子域名 | googleusercontent.com | 代理
-域名及子域名 | googleplay.com | 代理
-域名及子域名 | xn--ngstr-lra8j.com | 代理
-域名及子域名 | gvt1.com | 代理
-域名及子域名 | gvt2.com | 代理
-域名及子域名 | gvt3.com | 代理
-域名及子域名 | android.com | 代理
-域名及子域名 | pki.goog | 代理
-域名及子域名 | g.co | 代理
-域名及子域名 | goo.gl | 代理
-域名及子域名 | gmail.com | 代理
-域名及子域名 | googlemail.com | 代理
-域名及子域名 | google.dev | 代理
-域名及子域名 | withgoogle.com | 代理
-域名及子域名 | 1e100.net | 代理
-域名及子域名 | recaptcha.net | 代理
-域名及子域名 | openai.org | 代理
-域名及子域名 | openaimerge.com | 代理
-域名及子域名 | workos.com | 代理
-域名及子域名 | workoscdn.com | 代理
-域名及子域名 | workos.imgix.net | 代理
-域名及子域名 | o207216.ingest.sentry.io | 代理
-域名及子域名 | o33249.ingest.us.sentry.io | 代理
-域名及子域名 | rum.browser-intake-datadoghq.com | 代理
-域名及子域名 | intercom.io | 代理
-域名及子域名 | intercomcdn.com | 代理
-域名及子域名 | auth0.com | 代理
-域名及子域名 | arkoselabs.com | 代理
-域名及子域名 | funcaptcha.com | 代理
-域名及子域名 | ant.dev | 代理
-域名及子域名 | anthropic.team | 代理
-域名及子域名 | antspace.dev | 代理
-域名及子域名 | chatbotclaude.com | 代理
-域名及子域名 | claudestudio.com | 代理
-域名及子域名 | http-intake.logs.us5.datadoghq.com | 代理
-域名及子域名 | o1158394.ingest.us.sentry.io | 代理
-域名里包含 | twitter | 代理
-域名里包含 | twimg | 代理
-域名及子域名 | x.com | 代理
-域名及子域名 | t.co | 代理
-域名及子域名 | pscp.tv | 代理
-域名及子域名 | periscope.tv | 代理
-域名及子域名 | twttr.com | 代理
-域名及子域名 | twttr.net | 代理
-域名及子域名 | cms-twdigitalassets.com | 代理
-域名及子域名 | vine.co | 代理
-域名及子域名 | x.ai | 代理
-域名及子域名 | grok.com | 代理
-域名及子域名 | xai.com | 代理
-域名里包含 | facebook | 代理
-域名里包含 | fbcdn | 代理
-域名里包含 | fbsbx | 代理
-域名里包含 | instagram | 代理
-域名里包含 | whatsapp | 代理
-域名里包含 | metaai | 代理
-域名里包含 | meta-ohttp | 代理
-域名里包含 | ecto1 | 代理
-域名里包含 | museai | 代理
-域名及子域名 | meta.com | 代理
-域名及子域名 | meta.ai | 代理
-域名及子域名 | atmeta.com | 代理
-域名及子域名 | muse.ai | 代理
-域名及子域名 | fb.com | 代理
-域名及子域名 | fb.me | 代理
-域名及子域名 | fb.watch | 代理
-域名及子域名 | fb.gg | 代理
-域名及子域名 | fburl.com | 代理
-域名及子域名 | fbinfra.net | 代理
-域名及子域名 | fbpigeon.com | 代理
-域名及子域名 | ig.me | 代理
-域名及子域名 | igcdn.com | 代理
-域名及子域名 | igsonar.com | 代理
-域名及子域名 | wa.me | 代理
-域名及子域名 | threads.com | 代理
-域名及子域名 | threads.net | 代理
-域名及子域名 | messenger.com | 代理
-域名及子域名 | m.me | 代理
-域名及子域名 | oculus.com | 代理
-域名及子域名 | oculuscdn.com | 代理
-域名及子域名 | accountkit.com | 代理
-域名及子域名 | fbaddins.com | 代理
-域名里包含 | binance | 代理
-域名里包含 | saasexch | 代理
-域名里包含 | bsappapi | 代理
-域名里包含 | bnapp | 代理
-域名里包含 | bnbstatic | 代理
-域名里包含 | bnbchain | 代理
-域名里包含 | bscdnweb | 代理
-域名里包含 | bntrace | 代理
-域名里包含 | bmwweb | 代理
-域名里包含 | nftstatic | 代理
-域名里包含 | zftksc | 代理
-域名及子域名 | bnbzh.ac | 代理
-域名及子域名 | d3sknckuh1o9tg.cloudfront.net | 代理
-域名里包含 | bybit | 代理
-域名及子域名 | byapis.com | 代理
-域名及子域名 | byapps.net | 代理
-域名及子域名 | byd3c3.com | 代理
-域名及子域名 | bymj.io | 代理
-域名及子域名 | bycbe.com | 代理
-域名及子域名 | bycsi.com | 代理
-域名及子域名 | bybdc6.com | 代理
-域名及子域名 | byabcde.com | 代理
-域名及子域名 | bytick.com | 代理
-域名及子域名 | ffbbbdc6d3c353211fe2ba39c9f744cd.com | 代理
-域名及子域名 | ffe390afd658c19dcbf707e0597b846d.de | 代理
-域名及子域名 | wsot2022.com | 代理
-IP | 31.13.24.0/21 | 代理
-IP | 31.13.64.0/18 | 代理
-IP | 45.64.40.0/22 | 代理
-IP | 57.141.0.0/20 | 代理
-IP | 57.141.16.0/21 | 代理
-IP | 57.141.24.0/23 | 代理
-IP | 57.144.0.0/14 | 代理
-IP | 66.220.144.0/20 | 代理
-IP | 69.63.176.0/20 | 代理
-IP | 69.171.224.0/19 | 代理
-IP | 74.119.76.0/22 | 代理
-IP | 102.132.96.0/20 | 代理
-IP | 103.4.96.0/22 | 代理
-IP | 129.134.0.0/16 | 代理
-IP | 147.75.208.0/20 | 代理
-IP | 157.240.0.0/16 | 代理
-IP | 163.70.128.0/17 | 代理
-IP | 163.77.128.0/17 | 代理
-IP | 173.252.64.0/18 | 代理
-IP | 179.60.192.0/22 | 代理
-IP | 185.60.216.0/22 | 代理
-IP | 185.89.216.0/22 | 代理
-IP | 204.15.20.0/22 | 代理
+# 智能模式下仅保留明确直连例外（5 条）
 IP | 123.7.182.39/32 | 直连
 域名及子域名 | betteropc.com | 直连
 IP | 106.46.169.212/32 | 直连

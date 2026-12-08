@@ -152,6 +152,46 @@ class BeaconLinkRulesSyncTests(unittest.TestCase):
             self.assertEqual(len(json.loads(reloaded["flutter.split.rules"])), 4)
             self.assertEqual(len(json.loads(reloaded["flutter.user_rules"])), 2)
 
+    def test_parse_ignores_comment_lines_and_supports_ip_split_rules(self) -> None:
+        text = """【灯塔加速器规则备份】
+# 顶部分组注释
+流量分流：已开启
+
+【服务分流】
+# 灯塔自带服务
+ChatGPT | 链式代理·美国家宽2
+
+【流量分流：自定义域名】
+格式：匹配类型 | 内容 | 节点
+# Meta IP 段
+IP | 31.13.24.0/21 | 链式代理·美国家宽2
+域名及子域名 | meta.com | 链式代理·美国家宽2
+
+【自定义规则】
+格式：匹配类型 | 内容 | 动作
+# 仅保留直连例外
+IP | 123.7.182.39/32 | 直连
+"""
+        bundle = self.mod.parse_backup_text(text)
+        self.assertEqual(bundle["services"], [("ChatGPT", "链式代理·美国家宽2")])
+        self.assertEqual(
+            bundle["split_rules"],
+            [
+                ("IP", "31.13.24.0/21", "链式代理·美国家宽2"),
+                ("域名及子域名", "meta.com", "链式代理·美国家宽2"),
+            ],
+        )
+        self.assertEqual(bundle["user_rules"], [("IP", "123.7.182.39/32", "直连")])
+
+        prefs = make_sample_prefs()
+        updated, summary = self.mod.apply_bundle_to_prefs(prefs, bundle, replace=True)
+        self.assertEqual(summary["split_total"], 2)
+        self.assertEqual(summary["user_total"], 1)
+        split_rules = json.loads(updated["flutter.split.rules"])
+        self.assertEqual(split_rules[0]["match"], "ip")
+        self.assertEqual(split_rules[0]["value"], "31.13.24.0/21")
+        self.assertEqual(split_rules[0]["exit"], "exit9999")
+
 
 if __name__ == "__main__":
     unittest.main()

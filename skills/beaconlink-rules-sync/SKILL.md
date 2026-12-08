@@ -12,7 +12,7 @@ Pick the branch matching the user's request:
 
 1. **Export from Windows** → run `python scripts/sync_rules.py export` (pass `--out references/rules.txt` to refresh the bundled baseline) and return the text block verbatim.
 2. **Import / deploy into Windows** → preview first, then apply with process stop/restart. When the user omits a custom text block, default to the bundled [rules.txt](references/rules.txt).
-3. **Generate mobile diff (Android wireless-debugging Shizuku / dsh-go)** → run `diff` against the phone's backup text or saved snapshot, then hand the incremental checklist and bulk-import block to the user. Read [format-and-mobile.md](references/format-and-mobile.md) for mobile entry constraints.
+3. **Sync to mobile (Android wireless-debugging Shizuku / dsh-go)** → when a mobile agent handles syncing, hand over the full target rule list (`references/rules.txt` plus the Clash-style `user_rules` bulk block) directly instead of guessing phone state; run `diff` only when the user supplies a phone backup text or saved snapshot. Read [format-and-mobile.md](references/format-and-mobile.md) for mobile entry constraints and smart-mode rule boundaries.
 4. **Archive built-in presets** → run `python scripts/sync_rules.py export-presets --out references/builtin-presets.md` to refresh [builtin-presets.md](references/builtin-presets.md).
 
 ## Windows import procedure
@@ -34,4 +34,4 @@ Pick the branch matching the user's request:
 
 - **Export**: exact `【灯塔加速器规则备份】` block produced with no credentials (`custom_exits` passwords never printed).
 - **Windows import**: no backup file created, all targets resolved, post-relaunch `shared_preferences.json` counts verified, and the reconnect reminder stated.
-- **Mobile diff**: only net additions/deletions/target changes listed, plus a Clash-style bulk text block for `user_rules` import when custom rules changed.
+- **Mobile sync**: full target list (plus Clash-style `user_rules` bulk block) provided directly when syncing via mobile agent; or net additions/deletions/target changes only when `diff` was run against a user-supplied phone backup.

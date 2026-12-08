@@ -214,7 +214,7 @@ def parse_backup_text(text: str) -> dict[str, Any]:
     section = "header"
     for raw_line in text.splitlines():
         line = raw_line.strip()
-        if not line:
+        if not line or line.startswith("#"):
             continue
         if line.startswith("【服务分流】"):
             section = "services"
