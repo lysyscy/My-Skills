@@ -1,2 +1,5 @@
 interface:
   display_name: "灯塔规则同步"
+
+policy:
+  allow_implicit_invocation: false

@@ -360,14 +360,24 @@ def validate_skill_structure(directory):
         raise ValueError("SKILL.md contains an unclosed fenced code block")
 
     openai = directory / "agents/openai.yaml"
+    allow_implicit_invocation = True
     if openai.exists() or openai.is_symlink():
         config = read_yaml_mapping(read_structure_text(openai), "agents/openai.yaml")
         for group in ("interface", "dependencies", "policy"):
             if group in config and not isinstance(config[group], dict):
                 raise ValueError(f"agents/openai.yaml {group} must be a mapping")
         policy = config.get("policy", {})
-        if "allow_implicit_invocation" in policy and not isinstance(policy["allow_implicit_invocation"], bool):
+        allow_implicit_invocation = policy.get("allow_implicit_invocation", True)
+        if not isinstance(allow_implicit_invocation, bool):
             raise ValueError("agents/openai.yaml policy.allow_implicit_invocation must be a YAML boolean (true or false)")
+
+    disable_model_invocation = fields.get("disable-model-invocation", False)
+    if disable_model_invocation and allow_implicit_invocation:
+        raise ValueError("SKILL.md disable-model-invocation: true requires "
+                         "agents/openai.yaml policy.allow_implicit_invocation: false")
+    if not allow_implicit_invocation and not disable_model_invocation:
+        raise ValueError("agents/openai.yaml policy.allow_implicit_invocation: false requires "
+                         "SKILL.md disable-model-invocation: true")
 
 
 def process(args, cwd=None, timeout=120):

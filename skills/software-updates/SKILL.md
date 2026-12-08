@@ -1,6 +1,7 @@
 ---
 name: software-updates
 description: 检查软件、项目依赖和工具链更新。用于「检查软件更新」「检查并记录」、讨论候选、执行已授权的整批或指定更新，以及更新收尾。
+disable-model-invocation: true
 ---
 
 # 软件更新

@@ -309,6 +309,31 @@ class BuiltinStructureChecks(PackageFixture):
                 self.assertIn(expected, failed["output"])
                 self.assertEqual((passed["skill"], passed["exit_code"]), ("skill-package-ops", 0))
 
+    def test_accepts_implicit_invocation_defaults(self):
+        result = self.package.structure()
+        self.assertEqual(result["status"], "verified", result)
+
+    def test_rejects_mismatched_invocation_policy(self):
+        for claude_flag, codex_yaml, required in (
+            ("disable-model-invocation: true\n", None, "policy.allow_implicit_invocation: false"),
+            ("disable-model-invocation: true\n", "interface:\n  display_name: First\n",
+             "policy.allow_implicit_invocation: false"),
+            ("disable-model-invocation: true\n", "policy:\n  allow_implicit_invocation: true\n",
+             "policy.allow_implicit_invocation: false"),
+            ("", "policy:\n  allow_implicit_invocation: false\n", "disable-model-invocation: true"),
+            ("disable-model-invocation: false\n", "policy:\n  allow_implicit_invocation: false\n",
+             "disable-model-invocation: true"),
+        ):
+            with self.subTest(claude_flag=claude_flag, codex_yaml=codex_yaml):
+                self.write("skills/first/SKILL.md", f"---\nname: first\ndescription: test\n{claude_flag}---\n")
+                if codex_yaml is not None:
+                    self.write("skills/first/agents/openai.yaml", codex_yaml)
+                result = self.package.structure()
+                self.assertEqual(result["status"], "validation_failed", result)
+                failed = result["checks"][0]
+                self.assertEqual((failed["skill"], failed["exit_code"]), ("first", 1))
+                self.assertIn(required, failed["output"])
+
     def test_rejects_bad_openai_structure(self):
         for yaml, expected in (
             ("policy:\n  allow_implicit_invocation: maybe\n", "policy.allow_implicit_invocation"),
