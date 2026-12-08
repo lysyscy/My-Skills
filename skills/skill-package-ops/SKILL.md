@@ -1,5 +1,5 @@
 ---
-name: skill-package-ops
+name: 技能包维护
 description: 仅在用户明确点名 skill-package-ops 时使用。维护和分发 My-Skills，恢复失效的本地技能来源，或按需评估跨宿主能力与固定版本的技能行为。
 disable-model-invocation: true
 ---

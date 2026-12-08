@@ -1,5 +1,5 @@
 ---
-name: beaconlink-rules-sync
+name: 灯塔规则同步
 description: Export, merge-import, diff, and archive BeaconLink (灯塔加速器) rules across Windows and Android.
 disable-model-invocation: true
 ---

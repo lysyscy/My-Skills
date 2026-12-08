@@ -20,12 +20,13 @@ import stat
 import subprocess
 import sys
 import tokenize
+from unicodedata import category
 from urllib.parse import unquote, urlsplit
 from urllib.request import Request, urlopen
 
 
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|$)", re.S)
-SKILL_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+SKILL_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SKILL_FIELDS = {
     "name", "description", "license", "allowed-tools", "metadata", "compatibility",
     "disable-model-invocation", "user-invocable", "argument-hint",
@@ -311,25 +312,29 @@ def read_structure_text(path):
         raise ValueError(f"{path.name} must be valid UTF-8") from error
 
 
-def validate_skill_structure(directory):
-    content = read_structure_text(directory / "SKILL.md")
+def skill_frontmatter(content):
     match = FRONTMATTER.match(content)
     if not match:
         raise ValueError("SKILL.md must start with a complete '---' frontmatter block")
     fields = read_yaml_mapping(match[1] + "\n", "SKILL.md", first_line=2)
-    if unexpected := fields.keys() - SKILL_FIELDS:
-        raise ValueError(f"Unexpected SKILL.md frontmatter keys: {', '.join(sorted(unexpected))}")
-
     name = fields.get("name")
-    if (not isinstance(name, str) or len(name) > 64
-            or not SKILL_NAME.fullmatch(name)):
-        raise ValueError("SKILL.md name must be 1–64 lowercase ASCII letters, digits and single interior hyphens")
-    if name != directory.name:
-        raise ValueError(f"SKILL.md name {name!r} must match the skill folder {directory.name!r}")
+    if (not isinstance(name, str) or not 1 <= len(name) <= 64 or name != name.strip()
+            or any(char in "/\\" or category(char) == "Cc" for char in name)):
+        raise ValueError("SKILL.md name must be 1–64 trimmed characters without control characters or slashes")
 
     description = fields.get("description")
     if not isinstance(description, str) or not description.strip() or len(description) > 1024:
         raise ValueError("SKILL.md description must be a non-empty string of at most 1024 characters")
+    return fields, match.end()
+
+
+def validate_skill_structure(directory):
+    content = read_structure_text(directory / "SKILL.md")
+    fields, body_start = skill_frontmatter(content)
+    if unexpected := fields.keys() - SKILL_FIELDS:
+        raise ValueError(f"Unexpected SKILL.md frontmatter keys: {', '.join(sorted(unexpected))}")
+
+    description = fields["description"]
     if description.lstrip().startswith("[TODO:") or "<" in description or ">" in description:
         raise ValueError("SKILL.md description cannot contain angle brackets or begin with [TODO:")
     if "compatibility" in fields:
@@ -345,7 +350,7 @@ def validate_skill_structure(directory):
             raise ValueError("SKILL.md argument-hint must be a non-empty string")
 
     marker = ""
-    for line in content[match.end():].splitlines():
+    for line in content[body_start:].splitlines():
         if fence := FENCE.match(line):
             if not marker:
                 marker = fence[1]
@@ -663,7 +668,7 @@ class Package:
         if not isinstance(self.previous_skill_directories, dict):
             raise PackageError("Previous skill directories must map current names to old names")
         previous_names = list(self.previous_skill_directories.values())
-        if (any(not isinstance(name, str) or not SKILL_NAME.fullmatch(name)
+        if (any(not isinstance(name, str) or not SKILL_SLUG.fullmatch(name)
                 for name in [*self.previous_skill_directories, *previous_names])
                 or len(set(previous_names)) != len(previous_names)
                 or set(previous_names).intersection(self.previous_skill_directories)):
@@ -682,21 +687,25 @@ class Package:
                 continue
             if linked(directory) or not directory.resolve().is_relative_to(self.skills_root.resolve()):
                 raise PackageError(f"Skill escapes managed root: {directory.name}")
+            if not SKILL_SLUG.fullmatch(directory.name):
+                raise PackageError(f"Skill directory must be a lowercase ASCII slug: {directory.name}")
             if directory.name in self.policy["upstream_skills"]:
                 raise PackageError(f"Upstream skill cannot become managed: {directory.name}")
             if directory.name in self.previous_skill_directories.values():
                 raise PackageError(f"Renamed skill still exists at its previous source directory: {directory.name}")
             if check_frontmatter:
-                content = (directory / "SKILL.md").read_text(encoding="utf-8")
-                match = FRONTMATTER.match(content)
-                if not match or not re.search(r"(?m)^name:\s*[\"']?" + re.escape(directory.name) + r"[\"']?\s*$", match[1]):
-                    raise PackageError(f"Skill directory/frontmatter mismatch: {directory.name}")
-                if not re.search(r"(?m)^description:\s*\S", match[1]):
-                    raise PackageError(f"Skill description missing: {directory.name}")
+                self.display_name(directory.name)
             skills.append(directory.name)
         if not skills:
             raise PackageError("No skills found in the authorized source")
         return skills
+
+    def display_name(self, slug):
+        try:
+            fields, _ = skill_frontmatter(read_structure_text(self.skills_root / slug / "SKILL.md"))
+        except (OSError, ValueError, RecursionError) as error:
+            raise PackageError(f"{slug}: {error}") from error
+        return fields["name"]
 
     def structure(self, validator=None, validation_python=None):
         if validator is None:
@@ -810,13 +819,13 @@ class Package:
         agents = {agent["key"]: agent for agent in manager_json(cli, "agents", "list")}
         return library, Path(repository["metadata_dir"]).resolve() / "skills", records, agents
 
-    def manager_entry(self, records, library, name, *, allow_previous_name=False):
+    def manager_entry(self, records, library, name, display_name, *, allow_previous_name=False):
         directories = {name}
         if previous := self.previous_skill_directories.get(name):
             directories.add(previous)
         expected_paths = {(library / directory).resolve() for directory in directories}
         matching = [record for record in records.values()
-                    if record["name"] in directories or (isinstance(record.get("path"), str)
+                    if record["name"] in directories or record["name"] == display_name or (isinstance(record.get("path"), str)
                         and Path(record["path"]).resolve() in expected_paths)]
         if len(matching) > 1:
             raise PackageError(f"Ambiguous Manager records for name or directory: {name}")
@@ -827,9 +836,9 @@ class Package:
         for unused in directories - ({directory} if record else set()):
             if (library / unused).exists() or linked(library / unused):
                 raise PackageError(f"Unmanaged library entry preserved: {unused}")
-        if record and record["name"] != name:
+        if record and record["name"] != display_name:
             if not allow_previous_name:
-                raise PackageError(f"Skills Manager has not registered the new name: {name}")
+                raise PackageError(f"Skills Manager has not registered the new name: {display_name}")
             if directory != name and record["name"] != directory:
                 raise PackageError(f"Unexpected Manager name for previous directory: {directory}")
         return record, library / directory
@@ -859,14 +868,17 @@ class Package:
         library, metadata_root, records, agents = self.manager_context(cli)
         allowed_renames = allowed_renames or {}
         selections, renamed_skills, library_aliases = {}, {}, {}
+        approved_names = set()
         for name in self.discover():
-            record, entry = self.manager_entry(records, library, name, allow_previous_name=True)
+            display_name = self.display_name(name)
+            record, entry = self.manager_entry(records, library, name, display_name, allow_previous_name=True)
             if record is None:
                 selections[name] = {"id": None, "tags": [], "preset_ids": [], "deployed_to": []}
                 continue
-            if record['name'] != name:
-                if allowed_renames.get(name) != record['name']:
-                    raise PackageError(f"Skill rename needs explicit approval: {record['name']} -> {name}")
+            if record['name'] != display_name:
+                if allowed_renames.get(display_name) != record['name']:
+                    raise PackageError(f"Skill rename needs explicit approval: {record['name']} -> {display_name}")
+                approved_names.add(display_name)
                 renamed_skills[name] = record['name']
             if entry.name != name:
                 library_aliases[name] = entry.name
@@ -880,7 +892,7 @@ class Package:
                 if (target.exists() or linked(target)) and not self.known_skill_version(
                         source_name, directory_fingerprint(target)):
                     raise PackageError(f"Unknown Agent edits preserved: {key}/{name}")
-        if set(allowed_renames) != set(renamed_skills):
+        if set(allowed_renames) != approved_names:
             raise PackageError('Approved rename does not match the current Manager state')
         return {"status": "preflight_ok", "revision": revision, "source": str(self.root),
                 "library": str(library), "skills": selections, "renamed_skills": renamed_skills,
@@ -901,7 +913,7 @@ class Package:
             raise PackageError("Invalid library aliases in update plan")
         deployments = {}
         for name in names:
-            record, entry = self.manager_entry(records, library, name)
+            record, entry = self.manager_entry(records, library, name, self.display_name(name))
             if entry.name != library_aliases.get(name, name):
                 raise PackageError(f"Manager library directory changed: {name}")
             self.manager_source(record, entry, metadata_root, name)
@@ -942,12 +954,15 @@ class Package:
         installation = self.confirm_install(cli, revision, plan)
         library, metadata, records, _ = self.manager_context(cli)
         portable_revisions = True
+        record_ids = {}
         for name in self.discover():
-            portable = read_json(metadata / (records[name]['id'] + '.json'))
+            display_name = self.display_name(name)
+            record_ids[name] = records[display_name]['id']
+            portable = read_json(metadata / (record_ids[name] + '.json'))
             if portable.get('source', {}).get('revision') != revision:
                 portable_revisions = False
-            checks = manager_json(cli, 'skills', 'check', name, '--force')
-            if (not isinstance(checks, list) or len(checks) != 1 or checks[0].get('name') != name
+            checks = manager_json(cli, 'skills', 'check', display_name, '--force')
+            if (not isinstance(checks, list) or len(checks) != 1 or checks[0].get('name') != display_name
                     or checks[0].get('update_status') != 'up_to_date' or checks[0].get('last_check_error')):
                 raise PackageError(f'Manager update detection is not healthy: {name}')
         backup = manager_json(cli, 'git', 'status')
@@ -962,11 +977,11 @@ class Package:
         remote = git(library, 'ls-remote', '--exit-code', 'origin', 'refs/heads/' + backup['branch']).split()
         if not remote or remote[0] != head:
             raise PackageError('Manager backup remote does not contain the current snapshot')
-        for name in self.discover():
+        for name, record_id in record_ids.items():
             directory = installation['library_aliases'].get(name, name)
             if self.committed_fingerprint(head, directory, library) != self.committed_fingerprint(revision, name):
                 raise PackageError(f'Manager backup omits or changes skill resources: {name}')
-            relative = (metadata / (records[name]['id'] + '.json')).relative_to(library).as_posix()
+            relative = (metadata / (record_id + '.json')).relative_to(library).as_posix()
             if json.loads(git(library, 'show', f'{head}:{relative}')) != read_json(library / relative):
                 raise PackageError(f'Manager backup source metadata differs: {name}')
         return dict(source, status='distribution_verified', backup_revision=head,

@@ -102,12 +102,30 @@ class SourceChecks(PackageFixture):
         with self.assertRaises(manager.PackageError):
             manager.contained(self.source, "../outside")
 
-    def test_missing_or_mismatched_frontmatter_is_rejected(self):
-        for content in ("no header", "---\nname: wrong\ndescription: test\n---\n",
+    def test_missing_frontmatter_fields_are_rejected(self):
+        for content in ("no header", "---\ndescription: test\n---\n",
                         "---\nname: first\n---\n"):
             self.write("skills/first/SKILL.md", content)
             with self.subTest(content=content), self.assertRaises(manager.PackageError):
                 self.package.discover()
+
+    def test_ascii_and_unicode_display_names_can_differ_from_directory(self):
+        for name in ("First Skill", "技能包维护", "技" * 64):
+            with self.subTest(name=name):
+                self.write("skills/first/SKILL.md", f"---\nname: {name}\ndescription: test\n---\n")
+                self.assertIn("first", self.package.discover())
+                result = self.package.structure()
+                self.assertEqual(result["status"], "verified", result)
+
+    def test_skill_directory_requires_an_ascii_slug(self):
+        for folder in ("测试", "Bad-Slug", "bad--slug"):
+            with self.subTest(folder=folder):
+                path = self.source / "skills" / folder
+                (self.source / "skills/first").rename(path)
+                result = self.package.structure()
+                self.assertEqual(result["status"], "validation_failed", result)
+                self.assertIn("lowercase ASCII slug", result["error"])
+                path.rename(self.source / "skills/first")
 
     def test_empty_package_cannot_pass_discovery(self):
         for name in ("first", "skill-package-ops"):
@@ -275,8 +293,12 @@ class BuiltinStructureChecks(PackageFixture):
             ("name: first\ndescription: 'Use <tag>'", "description"),
             ("name: first\ndescription: '[TODO: update]'", "description"),
             ("name: first\ndescription: |-\n  " + "a" * 1025, "description"),
-            ("name: first--second\ndescription: test", "name"),
-            ("name: wrong\ndescription: test", "must match the skill folder"),
+            ("name: ''\ndescription: test", "name"),
+            ("name: ' first '\ndescription: test", "name"),
+            ('name: "first\\tsecond"\ndescription: test', "name"),
+            ("name: 'first/second'\ndescription: test", "name"),
+            ("name: 'first\\second'\ndescription: test", "name"),
+            ("name: " + "技" * 65 + "\ndescription: test", "name"),
         ):
             with self.subTest(expected=expected, fields=fields[:100]):
                 self.write("skills/first/SKILL.md", f"---\n{fields}\n---\n")
