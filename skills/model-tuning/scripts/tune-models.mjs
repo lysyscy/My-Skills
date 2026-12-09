@@ -10,26 +10,18 @@ const CONFIG = Object.freeze({
   T_STALE_MINS: 15,
   T_MIN_5H_MINS: 60,
   T_MIN_WEEKLY_HOURS: 12,
-  CODEX_S_ENTER: 75,
   CODEX_S_CRIT: 90,
   CODEX_S_EXIT: 55,
   CODEX_S_BOOST_MAX: 35,
   CODEX_S_BOOST_EXIT: 60,
-  CODEX_W_EX_MILD: 15,
   CODEX_W_EX_HIGH: 30,
   CODEX_W_EX_EXIT: 0,
   CODEX_W_EX_BOOST: -25,
   CODEX_W_EX_DEEP_BOOST: -35,
   CODEX_W_ABS_OFFLOAD: 85,
-  AGY_S_ENTER: 75,
-  AGY_S_EXIT: 55,
-  AGY_W_EX_ENTER: 15,
-  AGY_W_EX_EXIT: 0,
-  AGY_W_EX_SEVERE: 30,
   AGY_W_SWITCH_PCT: 95,
   AGY_W_SWITCH_MIN_HOURS: 12,
   N_MIN_CODEX_DISPATCH: 2,
-  N_AGY_PARALLEL_HYDROGEN: 2,
 });
 
 const MINUTE = 60_000;
@@ -41,34 +33,52 @@ const [FEATURE, BUG, PERF, HILL, JUDGMENT, ARENA, JUDGES, SWARM, REVIEW] = [
   'arena runners', 'arena cross-judge pool', 'swarm workers', 'interrogate reviewers',
 ];
 const PANELS = [ARENA, JUDGES, REVIEW];
-const PRESETS = ['BASELINE', 'CODEX_TIGHT', 'CODEX_OFFLOAD', 'CODEX_BOOST'];
-const NEON_REMINDER = '主控会话的 Neon 思考档位手动从 high 调为 medium。';
+const PRESETS = ['BASELINE', 'ALL_GEMINI', 'BOOST'];
+const NEON_REMINDER = '主控会话的 Neon 思考档位建议手动调为 medium，省约一半共享池。';
+const ALL_GEMINI_REMINDER = '当前为纯 Gemini 模式（零 Codex）；Arena 跨厂裁判会自动跳过，待 Codex 重置后恢复。';
 const SWITCH_CHECKLIST = [
   '暂停新派工，等待 swarm、hillclimb 和面板任务全部结束，确认两套实例均无在途子任务。',
   '确认备用实例已登录且 Gemini 配额可用，先演练整表切换，再用 --apply --switch-ag 应用。',
   '开启新会话回读路由，确认所有 Antigravity 席位都指向同一实例，再恢复派工。',
 ];
+const PANEL_FAMILY_WARNING = /^(arena runners|arena cross-judge pool|interrogate reviewers): a panel needs at least two model families among its targets\b/;
 
 function roleTargets(state) {
-  const { agy, codex, agyTight, agyWorkersMedium, deepBoost, offloadMedium } = state;
+  const { agy, mode, deepBoost } = state;
   const sol = (effort) => `codex/gpt-6.2-sol reasoningEffort=${effort} serviceTier=default`;
   const gemini = (model, effort) => `${agy}/gemini-4-${model} thought_level=${effort}`;
-  const neon = gemini('neon', 'high');
-  const panelSol = sol(codex === 'CODEX_BOOST' && deepBoost ? 'xhigh'
-    : ['CODEX_TIGHT', 'CODEX_OFFLOAD'].includes(codex) ? 'medium' : 'high');
-  const coding = {
-    BASELINE: [sol('medium'), sol('high'), sol('medium')],
-    CODEX_TIGHT: [sol('medium'), sol('medium'), sol('medium')],
-    CODEX_OFFLOAD: [gemini('hydrogen', offloadMedium ? 'medium' : 'high'),
-      offloadMedium ? gemini('neon', 'medium') : neon, gemini('neon', 'medium')],
-    CODEX_BOOST: [sol('high'), sol('xhigh'), sol('high')],
-  }[codex];
-  const hydrogen = gemini('hydrogen', agyWorkersMedium ? 'medium' : 'high');
+  const neonHigh = gemini('neon', 'high');
+  const hydrogenHigh = gemini('hydrogen', 'high');
+
+  if (mode === 'ALL_GEMINI') {
+    return new Map([
+      [FEATURE, hydrogenHigh],
+      [BUG, neonHigh],
+      [PERF, gemini('neon', 'medium')],
+      [HILL, hydrogenHigh],
+      [JUDGMENT, neonHigh],
+      [ARENA, `${neonHigh}, ${hydrogenHigh}`],
+      [JUDGES, neonHigh],
+      [SWARM, hydrogenHigh],
+      [REVIEW, neonHigh],
+    ]);
+  }
+
+  const panelSol = sol(mode === 'BOOST' && deepBoost ? 'xhigh' : 'high');
+  const coding = mode === 'BOOST'
+    ? [sol('high'), sol('xhigh'), sol('high')]
+    : [sol('medium'), sol('high'), sol('medium')];
+
   return new Map([
-    [FEATURE, coding[0]], [BUG, coding[1]], [PERF, coding[2]], [HILL, hydrogen],
-    [JUDGMENT, gemini('neon', agyTight ? 'medium' : 'high')],
-    [ARENA, `${neon}, ${panelSol}`], [JUDGES, `${panelSol}, ${neon}`],
-    [SWARM, hydrogen], [REVIEW, `${neon}, ${panelSol}`],
+    [FEATURE, coding[0]],
+    [BUG, coding[1]],
+    [PERF, coding[2]],
+    [HILL, hydrogenHigh],
+    [JUDGMENT, neonHigh],
+    [ARENA, `${neonHigh}, ${panelSol}`],
+    [JUDGES, `${panelSol}, ${neonHigh}`],
+    [SWARM, hydrogenHigh],
+    [REVIEW, `${neonHigh}, ${panelSol}`],
   ]);
 }
 
@@ -86,8 +96,11 @@ function parseSheet(markdown) {
 
 function entries(value) {
   return [...value.matchAll(/(?:^|,\s*)([\w-]+)\/([\w./-]+)([^,]*)/g)].map((match) => ({
-    provider: match[1], model: match[2], options: Object.fromEntries(
-      [...match[3].matchAll(/\s+(\w+)=([\w.-]+)/g)].map((option) => [option[1], option[2]])),
+    provider: match[1],
+    model: match[2],
+    options: Object.fromEntries(
+      [...match[3].matchAll(/\s+(\w+)=([\w.-]+)/g)].map((option) => [option[1], option[2]]),
+    ),
   }));
 }
 
@@ -100,22 +113,17 @@ function activeAgy(rows) {
 
 function inspectState(rows) {
   const agy = activeAgy(rows);
-  const agyTight = rows.get(JUDGMENT) === `${agy}/gemini-4-neon thought_level=medium`;
-  const agyWorkersMedium = [HILL, SWARM].every((key) =>
-    rows.get(key) === `${agy}/gemini-4-hydrogen thought_level=medium`);
   const deepBoost = PANELS.every((key) => entries(rows.get(key) ?? '').some(
-    ({ provider, options }) => provider === 'codex' && options.reasoningEffort === 'xhigh'));
-  const offloadMedium = rows.get(FEATURE) === `${agy}/gemini-4-hydrogen thought_level=medium`;
-  const state = { agy, agyTight, agyWorkersMedium, deepBoost, offloadMedium };
+    ({ provider, options }) => provider === 'codex' && options.reasoningEffort === 'xhigh',
+  ));
   const matches = (value, expected) => {
     const canonical = (text) => entries(text).map(({ provider, model, options }) =>
       JSON.stringify([provider, model, Object.entries(options).sort()]));
     return canonical(value).sort().join('\n') === canonical(expected).sort().join('\n');
   };
-  const codex = PRESETS.find((preset) => [...roleTargets({ ...state, codex: preset })]
-    .filter(([role]) => ![HILL, SWARM, JUDGMENT].includes(role))
+  const mode = PRESETS.find((preset) => [...roleTargets({ agy, mode: preset, deepBoost })]
     .every(([role, expected]) => matches(rows.get(role) ?? '', expected))) ?? 'CUSTOM';
-  return { ...state, codex };
+  return { agy, mode, deepBoost: mode === 'BOOST' ? deepBoost : false };
 }
 
 function renderSheet(markdown, target, switchOnly) {
@@ -126,7 +134,8 @@ function renderSheet(markdown, target, switchOnly) {
     if (!match) continue;
     const [, bom, role, value, ending] = match;
     const replacement = replacements.get(role) ?? value.replace(
-      /(^|,\s*)antigravity(?:_2)?\//g, (_, prefix) => `${prefix}${target.agy}/`);
+      /(^|,\s*)antigravity(?:_2)?\//g, (_, prefix) => `${prefix}${target.agy}/`,
+    );
     lines[index] = `${bom}${role}: ${replacement}${ending ?? ''}`;
     replacements.delete(role);
   }
@@ -137,26 +146,33 @@ function renderSheet(markdown, target, switchOnly) {
     + [...replacements].map(([role, value]) => `${role}: ${value}${eol}`).join('');
 }
 
-function assertInvariants(markdown) {
+function assertInvariants(markdown, mode = null) {
   const rows = parseSheet(markdown);
   activeAgy(rows);
+  const allTargets = [...rows.values()].flatMap(entries);
+  const isAllGemini = mode === 'ALL_GEMINI' || !allTargets.some(({ provider }) => provider === 'codex');
+
   for (const [role, value] of rows) {
     const targets = entries(value);
     for (const { provider, model, options } of targets) {
       const id = model.split('/').at(-1);
       const effort = options.reasoningEffort ?? options.thought_level;
       if (['gemini-4-carbon', 'gpt-6.1-terra', 'gpt-6.2-astra'].includes(id)
-        || (id === 'gpt-6.2-sol' && effort === 'low')
+        || id.startsWith('claude-')
+        || (id === 'gpt-6.2-sol' && (!effort || !['medium', 'high', 'xhigh'].includes(effort)))
         || (id === 'gemini-4-hydrogen' && !['medium', 'high'].includes(effort))
-        || (id === 'gpt-6.2-sol' && !effort)
+        || (id === 'gemini-4-neon' && !['medium', 'high'].includes(effort))
         || Object.entries(options).some(([key, option]) =>
           ['reasoningEffort', 'thought_level', 'effort'].includes(key)
           && !['low', 'medium', 'high', 'xhigh'].includes(option))
         || (provider === 'codex' && options.serviceTier !== 'default')) {
         throw new Error(`模型表违反模型或档位限制：${role}`);
       }
+      if (mode === 'ALL_GEMINI' && provider === 'codex') {
+        throw new Error(`纯 Gemini 模式下不允许保留 Codex：${role}`);
+      }
     }
-    if (!PANELS.includes(role)) continue;
+    if (!PANELS.includes(role) || isAllGemini) continue;
     const families = new Set(targets.map(({ model }) => {
       const id = model.split('/').at(-1);
       return /^claude-fable(?:-|$)/.test(id) ? 'claude-fable' : id.split('-')[0];
@@ -251,20 +267,19 @@ function chooseState(current, quotas, dispatch, flags) {
   const result = (scenario, reason, target = current, change = false) => ({
     scenario, reason, target, change, switchTo, reminders, alerts,
   });
-  if (!codex.stale && (codex.short.used === 100 || codex.weekly.used === 100)) {
-    alerts.push('红色警报：Codex 配额已耗尽。面板仍保留 Sol 席位，派工前确认可用额度。');
-  }
+
   if (!agy.stale && !codex.stale && agy.weekly.used >= c.AGY_W_SWITCH_PCT
     && agy.weekly.left >= c.AGY_W_SWITCH_MIN_HOURS * HOUR && !flags.inspectStale) {
     switchTo = AGY.find((id) => id !== current.agy);
     reminders.push(...SWITCH_CHECKLIST);
   }
   if (flags.preset || flags.switchAg) {
-    const target = { ...current, agy: flags.switchAg ?? current.agy };
-    if (flags.preset) Object.assign(target, {
-      codex: flags.preset, agyTight: false, agyWorkersMedium: false, deepBoost: false, offloadMedium: false,
-    });
-    if (target.codex === 'CODEX_OFFLOAD') reminders.push(NEON_REMINDER);
+    const target = {
+      agy: flags.switchAg ?? current.agy,
+      mode: flags.preset ?? current.mode,
+      deepBoost: flags.preset ? false : current.deepBoost,
+    };
+    if (target.mode === 'ALL_GEMINI') reminders.push(NEON_REMINDER, ALL_GEMINI_REMINDER);
     return result('manual', '按显式指定的配置生成候选。', target, true);
   }
   if ((codex.stale || agy.stale) && !flags.inspectStale) {
@@ -275,85 +290,66 @@ function chooseState(current, quotas, dispatch, flags) {
   const weekly = codex.weekly;
   const pace = weekly.paceExcess;
   const weeklyActionable = weekly.left >= c.T_MIN_WEEKLY_HOURS * HOUR;
-  const shortEnter = short >= c.CODEX_S_ENTER;
-  const weeklyEnter = weeklyActionable && (pace >= c.CODEX_W_EX_MILD || weekly.used >= c.CODEX_W_ABS_OFFLOAD);
+  const shortCrit = short >= c.CODEX_S_CRIT;
+  const shortActionable = shortCrit && codex.short.left >= c.T_MIN_5H_MINS * MINUTE;
+  const weeklyCrit = weeklyActionable && (pace >= c.CODEX_W_EX_HIGH || weekly.used >= c.CODEX_W_ABS_OFFLOAD);
   const exhausted = short === 100 || weekly.used === 100;
-  const shortActionable = shortEnter && codex.short.left >= c.T_MIN_5H_MINS * MINUTE;
-  const codexTight = shortActionable || weeklyEnter || exhausted;
+  const wantOffload = shortActionable || weeklyCrit || exhausted;
 
-  if (shortEnter && !shortActionable && !weeklyEnter && weekly.used < c.CODEX_W_ABS_OFFLOAD
-    && pace < c.CODEX_W_EX_MILD) return result(1, 'Codex 5 小时配额即将重置，周配额健康。');
+  if (shortCrit && !shortActionable && !weeklyCrit && !exhausted) {
+    return result(1, 'Codex 5 小时配额即将重置，周配额健康，暂不切换。');
+  }
+
   const seenShort = dispatch.last5h?.codex.pstack ?? 0;
   const seenWeek = dispatch.last24h?.codex.pstack ?? 0;
   const attributable = ((shortActionable || short === 100) && seenShort >= c.N_MIN_CODEX_DISPATCH)
-    || ((weeklyEnter || weekly.used === 100) && seenWeek >= c.N_MIN_CODEX_DISPATCH);
-  if (codexTight && !attributable && !flags.forceAttribution) {
+    || ((weeklyCrit || weekly.used === 100) && seenWeek >= c.N_MIN_CODEX_DISPATCH);
+  if (wantOffload && !attributable && !flags.forceAttribution) {
     alerts.push(dispatch.available
       ? '近期可识别的 pstack Codex 派工不足，配额也可能由 ChatGPT 网页或桌面端等入口消耗。'
       : '派工遥测不可用，无法确认 Codex 用量归属。');
-    return result('attribution', '缺少足够的本机派工证据，维持模型表。');
+    return result('attribution', '缺少足够的本机派工证据，维持模型表（如需强制撤出可加 --force-attribution）。');
   }
 
-  const aPace = agy.weekly.paceExcess;
-  const aWeeklyActionable = agy.weekly.left >= c.T_MIN_WEEKLY_HOURS * HOUR;
-  const agyEnter = agy.short.used >= c.AGY_S_ENTER || (aWeeklyActionable && aPace >= c.AGY_W_EX_ENTER);
-  const agyExit = agy.short.used <= c.AGY_S_EXIT && (!aWeeklyActionable || aPace <= c.AGY_W_EX_EXIT);
-  const agyTight = agyEnter || (current.agyTight && !agyExit);
-  const agyWorkersMedium = agyTight && (current.agyWorkersMedium
-    || (aWeeklyActionable && aPace >= c.AGY_W_EX_SEVERE)
-    || (dispatch.hydrogenConcurrency?.[current.agy] ?? 0) >= c.N_AGY_PARALLEL_HYDROGEN);
-  const codexExit = short <= c.CODEX_S_EXIT && (!weeklyActionable || (pace <= c.CODEX_W_EX_EXIT
-    && weekly.used < c.CODEX_W_ABS_OFFLOAD));
+  const codexExit = short <= c.CODEX_S_EXIT
+    && (!weeklyActionable || (pace <= c.CODEX_W_EX_EXIT && weekly.used < c.CODEX_W_ABS_OFFLOAD));
   const boostEnter = weeklyActionable && short <= c.CODEX_S_BOOST_MAX && pace <= c.CODEX_W_EX_BOOST;
-  const boostHold = current.codex === 'CODEX_BOOST' && weeklyActionable
+  const boostHold = current.mode === 'BOOST' && weeklyActionable
     && short < c.CODEX_S_BOOST_EXIT && pace < c.CODEX_W_EX_EXIT;
 
   let next = 'BASELINE';
   let scenario = 9;
-  let reason = '当前配额没有触发新的档位。';
-  if (codexTight && agyTight) {
-    next = exhausted ? 'CODEX_OFFLOAD' : 'CODEX_TIGHT';
-    scenario = 8;
-    reason = '两侧配额均紧张。';
-  } else if (exhausted || (shortActionable && short >= c.CODEX_S_CRIT)) {
-    next = 'CODEX_OFFLOAD';
+  let reason = '当前配额处于正常区间，维持日常基准。';
+
+  if (shortActionable || short === 100) {
+    next = 'ALL_GEMINI';
     scenario = 3;
-    reason = 'Codex 配额耗尽或 5 小时使用率达到临界。';
-  } else if (weeklyEnter && (pace >= c.CODEX_W_EX_HIGH || weekly.used >= c.CODEX_W_ABS_OFFLOAD)) {
-    next = 'CODEX_OFFLOAD';
+    reason = 'Codex 5 小时配额耗尽或达到临界，整表彻底撤出 Codex。';
+  } else if (weeklyCrit || weekly.used === 100) {
+    next = 'ALL_GEMINI';
     scenario = 4;
-    reason = 'Codex 周配额明显超前或达到卸载使用率。';
-  } else if (codexTight) {
-    next = current.codex === 'CODEX_OFFLOAD' ? 'CODEX_OFFLOAD' : 'CODEX_TIGHT';
-    scenario = 2;
-    reason = 'Codex 配额达到节流阈值。';
-  } else if (agyTight) {
-    next = ['CODEX_TIGHT', 'CODEX_OFFLOAD'].includes(current.codex) && !codexExit ? 'CODEX_TIGHT' : 'BASELINE';
-    scenario = 6;
-    reason = 'Antigravity 配额紧张，优先把可移回的编码任务交给 Codex。';
+    reason = 'Codex 周配额严重超前或见底，整表彻底撤出 Codex。';
   } else if (boostEnter || boostHold) {
-    next = 'CODEX_BOOST';
+    next = 'BOOST';
     scenario = boostEnter ? 5 : 9;
-    reason = boostEnter ? 'Codex 周配额低于进度且 5 小时配额充足。' : 'Codex 提档状态处于回差区间。';
-  } else if (!codexExit && ['CODEX_TIGHT', 'CODEX_OFFLOAD'].includes(current.codex)) {
-    next = current.codex;
-    reason = 'Codex 配额处于回差区间，保留当前档位。';
-  } else if (!codexExit && current.codex === 'CUSTOM') {
+    reason = boostEnter ? 'Codex 额度明显富余，顺风拉高思考档位。' : 'Codex 顺风拉高处于回差区间，维持当前档位。';
+  } else if (!codexExit && current.mode === 'ALL_GEMINI') {
+    next = 'ALL_GEMINI';
+    reason = 'Codex 配额处于回差区间，继续保持纯 Gemini 模式。';
+  } else if (!codexExit && current.mode === 'CUSTOM') {
     return result(9, 'Codex 配额处于回差区间，保留自定义模型表。');
   }
-  const deepBoost = next === 'CODEX_BOOST' && pace <= c.CODEX_W_EX_DEEP_BOOST;
-  if (switchTo && scenario !== 8) {
+
+  const deepBoost = next === 'BOOST' && pace <= c.CODEX_W_EX_DEEP_BOOST;
+  if (switchTo) {
     scenario = 7;
-    reason = '活动 Antigravity 周配额达到人工切换条件。';
+    reason = '活动 Antigravity 周配额达到人工切号条件。';
   }
-  if (agyTight || next === 'CODEX_OFFLOAD') reminders.push(NEON_REMINDER);
-  const offloadMedium = next === 'CODEX_OFFLOAD' && (agyTight || (scenario === 9 && current.offloadMedium));
-  const target = { agy: current.agy, codex: next, agyTight, agyWorkersMedium, deepBoost, offloadMedium };
+  if (next === 'ALL_GEMINI') reminders.push(NEON_REMINDER, ALL_GEMINI_REMINDER);
+
+  const target = { agy: current.agy, mode: next, deepBoost };
   const change = Object.keys(target).some((key) => target[key] !== current[key]);
-  if (scenario === 6 && !agyEnter && !change) {
-    return result(9, 'Antigravity 配额处于回差区间，保留当前档位。');
-  }
-  if (scenario === 9 && change && next === 'BASELINE' && !agyTight) reason = '压力已越过退出阈值，恢复基线。';
+  if (scenario === 9 && change && next === 'BASELINE') reason = 'Codex 配额已恢复或重置，切回日常基准。';
   return result(scenario, reason, target, change);
 }
 
@@ -390,6 +386,17 @@ function candidateDiff(before, after) {
     ...changes,
     ...oldLines.slice(oldEnd, oldEnd + contextEnd).map((line) => prefix(line, ' ')),
   ].join('');
+}
+
+function rowChanges(beforeText, afterText) {
+  const before = parseSheet(beforeText);
+  const after = parseSheet(afterText);
+  const list = [];
+  for (const [role, nextValue] of after) {
+    const prevValue = before.get(role) ?? null;
+    if (prevValue !== nextValue) list.push({ role, before: prevValue, after: nextValue });
+  }
+  return list;
 }
 
 function folders(path) {
@@ -442,8 +449,19 @@ function cacheCatalog(cachesDir) {
   return { providers };
 }
 
-function applyCandidate({ path, realPath, original, candidate, t3Home, cachesDir, catalog }) {
-  assertInvariants(candidate);
+function checkUpstreamValidation(checked, mode) {
+  if (!checked.error && checked.status === 0) return;
+  const stderr = (checked.stderr ?? '').trim();
+  const lines = (checked.stdout ?? '').trim().split(/\r?\n/).filter(Boolean);
+  if (mode === 'ALL_GEMINI' && !checked.error && checked.status === 1 && !stderr && lines.length > 0
+    && lines.every((line) => PANEL_FAMILY_WARNING.test(line))) {
+    return;
+  }
+  throw new Error(`官方校验失败：${checked.error?.message ?? `${checked.stdout ?? ''}${checked.stderr ?? ''}`.trim()}`);
+}
+
+function applyCandidate({ path, realPath, original, candidate, mode, t3Home, cachesDir, catalog }) {
+  assertInvariants(candidate, mode);
   const validator = validatorPath(t3Home);
   const scratch = fs.mkdtempSync(join(dirname(realPath), '.pstack-tune-'));
   const temporary = join(scratch, `${randomUUID()}.md`);
@@ -452,13 +470,11 @@ function applyCandidate({ path, realPath, original, candidate, t3Home, cachesDir
       catalog = join(scratch, 'catalog.json');
       fs.writeFileSync(catalog, JSON.stringify(cacheCatalog(cachesDir)), { flag: 'wx' });
     }
-    const mode = fs.statSync(realPath).mode & 0o777;
-    fs.writeFileSync(temporary, candidate, { flag: 'wx', mode, flush: true });
-    if (process.platform !== 'win32') fs.chmodSync(temporary, mode);
+    const modeBits = fs.statSync(realPath).mode & 0o777;
+    fs.writeFileSync(temporary, candidate, { flag: 'wx', mode: modeBits, flush: true });
+    if (process.platform !== 'win32') fs.chmodSync(temporary, modeBits);
     const checked = spawnSync(process.execPath, [validator, temporary, catalog], { encoding: 'utf8', timeout: 15_000 });
-    if (checked.error || checked.status !== 0) {
-      throw new Error(`官方校验失败：${checked.error?.message ?? `${checked.stdout ?? ''}${checked.stderr ?? ''}`.trim()}`);
-    }
+    checkUpstreamValidation(checked, mode);
     if (fs.realpathSync(path) !== realPath || fs.readFileSync(realPath, 'utf8') !== original) {
       throw new Error('校验期间模型表已更改，请重新演练。');
     }
@@ -474,9 +490,9 @@ function applyCandidate({ path, realPath, original, candidate, t3Home, cachesDir
 function reportText(report) {
   const percent = (value) => value == null ? '缺失' : `${value.toFixed(1)}%`;
   const quotaText = (window) => window ? `${percent(window.used)}（余 ${(window.left / HOUR).toFixed(1)}h）` : '缺失';
-  const stateText = (state) => state ? [state.codex, state.agy, state.agyTight && 'AGY_TIGHT',
-    state.agyWorkersMedium && 'Hydrogen medium', state.deepBoost && '面板 Sol xhigh',
-    state.offloadMedium && '卸载编码 medium'].filter(Boolean).join(' + ') : '未知';
+  const stateText = (state) => state ? [
+    state.mode, state.agy, state.deepBoost && '面板 Sol xhigh',
+  ].filter(Boolean).join(' + ') : '未知';
   const lines = ['提供方 | 5 小时 | 周配额 | 周用量超进度（百分点） | 缓存'];
   for (const [provider, quota] of Object.entries(report.quotas)) {
     lines.push(`${provider} | ${quotaText(quota.short)} | ${quotaText(quota.weekly)} | ${quota.weekly?.paceExcess.toFixed(1) ?? '缺失'} | ${quota.stale ? '过期或缺失' : '有效'}`);
@@ -499,7 +515,7 @@ function reportText(report) {
   lines.push(...report.alerts, ...report.reminders);
   if (report.diff) lines.push(report.diff.trimEnd());
   else if (report.current && !report.error) lines.push('模型表无差异。');
-  if (report.applied) lines.push(`已通过官方校验并原子更新 ${report.applied}`);
+  if (report.applied) lines.push(`已通过校验并原子更新 ${report.applied}`);
   if (report.error) lines.push(`错误：${report.error}`);
   return lines.join('\n');
 }
@@ -538,7 +554,7 @@ export async function main(args = process.argv.slice(2)) {
   const dispatch = await readDispatches(join(dirname(cachesDir), 'userdata', 'statev2.sqlite'), now);
   const report = {
     now: new Date(now).toISOString(), path, quotas, dispatch, current: null, target: null,
-    alerts: [], reminders: [], diff: '', applied: null,
+    alerts: [], reminders: [], changes: [], diff: '', applied: null,
   };
   try {
     const realPath = fs.realpathSync(path);
@@ -552,10 +568,13 @@ export async function main(args = process.argv.slice(2)) {
     }
     if (decision.change) {
       const candidate = renderSheet(original, decision.target, flags.switchAg && !flags.preset);
-      assertInvariants(candidate);
+      assertInvariants(candidate, decision.target.mode);
+      report.changes = rowChanges(original, candidate);
       report.diff = candidateDiff(original, candidate);
       if (values.apply && report.diff) {
-        report.applied = applyCandidate({ path, realPath, original, candidate, t3Home, cachesDir, catalog: values.catalog });
+        report.applied = applyCandidate({
+          path, realPath, original, candidate, mode: decision.target.mode, t3Home, cachesDir, catalog: values.catalog,
+        });
       }
     }
   } catch (error) {

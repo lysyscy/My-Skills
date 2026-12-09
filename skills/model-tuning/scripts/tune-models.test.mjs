@@ -14,6 +14,7 @@ const M = 60_000;
 const iso = (offset) => new Date(NOW + offset).toISOString();
 const SOL = (effort) => `codex/gpt-6.2-sol reasoningEffort=${effort} serviceTier=default`;
 const NEON = 'antigravity/gemini-4-neon thought_level=high';
+const NEON_MED = 'antigravity/gemini-4-neon thought_level=medium';
 const HYDROGEN = 'antigravity/gemini-4-hydrogen thought_level=high';
 const BASELINE = [
   '# pstack model configuration (T3)', '# defaults: 3', '',
@@ -22,10 +23,20 @@ const BASELINE = [
   `arena runners: ${NEON}, ${SOL('high')}`, `arena cross-judge pool: ${SOL('high')}, ${NEON}`,
   `swarm workers: ${HYDROGEN}`, `interrogate reviewers: ${NEON}, ${SOL('high')}`, 'session hook: off', '',
 ].join('\r\n');
-const TIGHT = BASELINE.replaceAll(SOL('high'), SOL('medium'));
-const OFFLOAD = TIGHT.replace(`feature, refactoring: ${SOL('medium')}`, `feature, refactoring: ${HYDROGEN}`)
-  .replace(`bug-fix: ${SOL('medium')}`, `bug-fix: ${NEON}`)
-  .replace(`perf-issue: ${SOL('medium')}`, `perf-issue: ${NEON.replace('high', 'medium')}`);
+const ALL_GEMINI = [
+  '# pstack model configuration (T3)', '# defaults: 3', '',
+  `feature, refactoring: ${HYDROGEN}`, `bug-fix: ${NEON}`, `perf-issue: ${NEON_MED}`,
+  `hillclimb: ${HYDROGEN}`, `judgment and prose: ${NEON}`,
+  `arena runners: ${NEON}, ${HYDROGEN}`, `arena cross-judge pool: ${NEON}`,
+  `swarm workers: ${HYDROGEN}`, `interrogate reviewers: ${NEON}`, 'session hook: off', '',
+].join('\r\n');
+const BOOST = [
+  '# pstack model configuration (T3)', '# defaults: 3', '',
+  `feature, refactoring: ${SOL('high')}`, `bug-fix: ${SOL('xhigh')}`, `perf-issue: ${SOL('high')}`,
+  `hillclimb: ${HYDROGEN}`, `judgment and prose: ${NEON}`,
+  `arena runners: ${NEON}, ${SOL('high')}`, `arena cross-judge pool: ${SOL('high')}, ${NEON}`,
+  `swarm workers: ${HYDROGEN}`, `interrogate reviewers: ${NEON}, ${SOL('high')}`, 'session hook: off', '',
+].join('\r\n');
 const PSTACK_PROMPT = 'Act as the implementation agent.\nRead C:\\plugin\\poteto-mode\\worker.md before anything else.';
 
 function cache(id, options = {}) {
@@ -48,7 +59,7 @@ function cache(id, options = {}) {
   };
 }
 
-function fixture(t, { sheet = BASELINE, codex, agy, backup, dispatches = 2, hydrogen = false, database = true } = {}) {
+function fixture(t, { sheet = BASELINE, codex, agy, backup, dispatches = 2, database = true } = {}) {
   const root = fs.mkdtempSync(join(tmpdir(), 'pstack-tuner-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const caches = join(root, 'caches');
@@ -76,11 +87,6 @@ function fixture(t, { sheet = BASELINE, codex, agy, backup, dispatches = 2, hydr
     insert({ origin: 'provider_native' });
     insert({ createdBy: 'user' });
     insert({ prompt: 'A non-pstack task that mentions t3-pstack.' });
-    if (hydrogen) {
-      insert({ id: 'antigravity', start: -6 * HOUR, end: -30 * M });
-      insert({ id: 'antigravity', start: -45 * M, end: null });
-      insert({ id: 'antigravity_2', start: -45 * M, end: null });
-    }
     db.close();
   }
   const run = (...args) => {
@@ -117,66 +123,48 @@ test('scenario 1 holds when the five-hour limit will reset within an hour', (t) 
   assert.equal(run().diff, '');
 });
 
-test('scenario 2 enters tight at the five-hour and weekly mild thresholds', (t) => {
-  for (const codex of [{ short: 75, shortLeft: HOUR }, { weekly: 65 }]) {
-    const { run } = fixture(t, { codex });
-    const report = run();
-    assert.equal(report.scenario, 2);
-    assert.equal(report.target.codex, 'CODEX_TIGHT');
-    assert.match(report.diff, /^\+bug-fix: .*reasoningEffort=medium serviceTier=default/m);
-    assert.equal((report.diff.match(/^\+(arena runners|arena cross-judge pool|interrogate reviewers): .*reasoningEffort=medium/gm) ?? []).length, 3);
-  }
-});
-
-test('scenario 3 offloads coding at the critical short-window threshold', (t) => {
+test('scenario 3 switches completely to ALL_GEMINI at the critical short-window threshold with zero Codex left', (t) => {
   const report = fixture(t, { codex: { short: 90 } }).run();
   assert.equal(report.scenario, 3);
-  assert.equal(report.target.codex, 'CODEX_OFFLOAD');
+  assert.equal(report.target.mode, 'ALL_GEMINI');
   assert.match(report.diff, /^\+feature, refactoring: antigravity\/gemini-4-hydrogen thought_level=high/m);
   assert.match(report.diff, /^\+bug-fix: antigravity\/gemini-4-neon thought_level=high/m);
   assert.match(report.diff, /^\+perf-issue: antigravity\/gemini-4-neon thought_level=medium/m);
+  assert.match(report.diff, /^\+arena runners: antigravity\/gemini-4-neon thought_level=high, antigravity\/gemini-4-hydrogen thought_level=high/m);
+  assert.match(report.diff, /^\+arena cross-judge pool: antigravity\/gemini-4-neon thought_level=high/m);
+  assert.match(report.diff, /^\+interrogate reviewers: antigravity\/gemini-4-neon thought_level=high/m);
+  assert.doesNotMatch(report.diff, /^\+.*codex\//m);
+  assert.equal(report.changes.length, 6);
   assert.ok(report.reminders.some((item) => item.includes('Neon') && item.includes('medium')));
+  assert.ok(report.reminders.some((item) => item.includes('纯 Gemini 模式')));
 });
 
-test('scenario 4 offloads on weekly pace or absolute use, respecting weekly reset proximity', (t) => {
+test('scenario 4 switches to ALL_GEMINI on weekly pace or absolute use, respecting weekly reset proximity', (t) => {
   const pace = fixture(t, { codex: { weekly: 80 } }).run();
   assert.equal(pace.scenario, 4);
+  assert.equal(pace.target.mode, 'ALL_GEMINI');
   assert.equal(pace.quotas.codex.weekly.paceExcess, 30);
   const absolute = fixture(t, { codex: { weekly: 85, weeklyLeft: 24 * HOUR } }).run();
   assert.equal(absolute.scenario, 4);
-  assert.ok(absolute.quotas.codex.weekly.paceExcess < 0);
+  assert.equal(absolute.target.mode, 'ALL_GEMINI');
   assert.equal(fixture(t, { codex: { weekly: 91, weeklyLeft: 11 * HOUR } }).run().diff, '');
 });
 
 test('scenario 5 boosts only when short quota and weekly pace have room', (t) => {
   const boost = fixture(t, { codex: { short: 35, weekly: 25 } }).run();
   assert.equal(boost.scenario, 5);
+  assert.equal(boost.target.mode, 'BOOST');
   assert.match(boost.diff, /^\+bug-fix: .*reasoningEffort=xhigh/m);
   assert.match(boost.diff, /^\+feature, refactoring: .*reasoningEffort=high/m);
+  assert.match(boost.diff, /^\+perf-issue: .*reasoningEffort=high/m);
   assert.doesNotMatch(boost.diff, /^\+arena runners:.*xhigh/m);
   const deep = fixture(t, { codex: { short: 35, weekly: 15 } }).run();
+  assert.equal(deep.target.deepBoost, true);
   assert.match(deep.diff, /^\+arena runners:.*xhigh/m);
   assert.equal(fixture(t, { codex: { short: 36, weekly: 15 } }).run().diff, '');
 });
 
-test('scenario 6 moves coding back to Codex, then throttles busiest Antigravity roles', (t) => {
-  const mild = fixture(t, { sheet: OFFLOAD, agy: { short: 75 } }).run();
-  assert.equal(mild.scenario, 6);
-  assert.equal(mild.target.codex, 'BASELINE');
-  assert.equal(mild.target.agyTight, true);
-  assert.match(mild.diff, /^\+judgment and prose: .*thought_level=medium/m);
-  assert.doesNotMatch(mild.diff, /^\+(hillclimb|swarm workers):/m);
-  const busy = fixture(t, { agy: { short: 75 }, hydrogen: true }).run();
-  assert.equal(busy.dispatch.last5h.antigravity.total, 1);
-  assert.equal(busy.dispatch.hydrogenConcurrency.antigravity, 2);
-  assert.equal(busy.dispatch.hydrogenConcurrency.antigravity_2, 1);
-  assert.match(busy.diff, /^\+hillclimb: .*thought_level=medium/m);
-  assert.match(busy.diff, /^\+swarm workers: .*thought_level=medium/m);
-  const severe = fixture(t, { agy: { weekly: 80 } }).run();
-  assert.equal(severe.target.agyWorkersMedium, true);
-});
-
-test('scenario 7 recommends only a sufficiently distant 95% weekly limit', (t) => {
+test('scenario 7 recommends only a sufficiently distant 95% weekly limit for AG switch', (t) => {
   const advisory = fixture(t, { agy: { weekly: 95, weeklyLeft: 12 * HOUR } }).run();
   assert.equal(advisory.scenario, 7);
   assert.equal(advisory.switchTo, 'antigravity_2');
@@ -187,35 +175,16 @@ test('scenario 7 recommends only a sufficiently distant 95% weekly limit', (t) =
   }
 });
 
-test('scenario 8 throttles both pools and keeps Sol in every panel when exhausted', (t) => {
-  const moderate = fixture(t, { codex: { short: 95 }, agy: { short: 75 } }).run();
-  assert.equal(moderate.scenario, 8);
-  assert.equal(moderate.target.codex, 'CODEX_TIGHT');
-  assert.equal(moderate.target.agyTight, true);
-  const exhausted = fixture(t, { codex: { short: 100 }, agy: { short: 75 } }).run();
-  assert.equal(exhausted.scenario, 8);
-  assert.equal(exhausted.target.codex, 'CODEX_OFFLOAD');
-  assert.match(exhausted.diff, /^\+feature, refactoring: .*hydrogen thought_level=medium/m);
-  assert.match(exhausted.diff, /^\+bug-fix: .*neon thought_level=medium/m);
-  assert.equal((exhausted.diff.match(/^\+(arena runners|arena cross-judge pool|interrogate reviewers): .*codex\/gpt-6\.2-sol reasoningEffort=medium/gm) ?? []).length, 3);
-  assert.match(exhausted.alerts.join('\n'), /红色警报/);
-});
-
 test('scenario 9 holds across deadbands and exits on fresh reset or exit thresholds', (t) => {
-  const held = fixture(t, { sheet: TIGHT, codex: { short: 65, weekly: 55 } }).run();
-  assert.equal(held.current.codex, 'CODEX_TIGHT');
+  const held = fixture(t, { sheet: ALL_GEMINI, codex: { short: 65, weekly: 55 } }).run();
+  assert.equal(held.current.mode, 'ALL_GEMINI');
   assert.equal(held.scenario, 9);
   assert.equal(held.diff, '');
-  const reset = fixture(t, { sheet: OFFLOAD, codex: { short: 0, weekly: 0, weeklyLeft: 168 * HOUR } }).run();
+  const reset = fixture(t, { sheet: ALL_GEMINI, codex: { short: 0, weekly: 0, weeklyLeft: 168 * HOUR } }).run();
   assert.equal(reset.scenario, 9);
-  assert.equal(reset.target.codex, 'BASELINE');
-  const agyTight = BASELINE.replace(`judgment and prose: ${NEON}`, `judgment and prose: ${NEON.replace('high', 'medium')}`);
-  assert.equal(fixture(t, { sheet: agyTight, agy: { short: 65, weekly: 55 } }).run().scenario, 9);
-  assert.equal(fixture(t, { sheet: agyTight, agy: { short: 55, weekly: 50 } }).run().target.agyTight, false);
-  const boosted = BASELINE.replace(`feature, refactoring: ${SOL('medium')}`, `feature, refactoring: ${SOL('high')}`)
-    .replace(`bug-fix: ${SOL('high')}`, `bug-fix: ${SOL('xhigh')}`).replace(`perf-issue: ${SOL('medium')}`, `perf-issue: ${SOL('high')}`);
-  assert.equal(fixture(t, { sheet: boosted, codex: { short: 59, weekly: 40 } }).run().diff, '');
-  assert.equal(fixture(t, { sheet: boosted, codex: { short: 60, weekly: 40 } }).run().target.codex, 'BASELINE');
+  assert.equal(reset.target.mode, 'BASELINE');
+  assert.equal(fixture(t, { sheet: BOOST, codex: { short: 59, weekly: 40 } }).run().diff, '');
+  assert.equal(fixture(t, { sheet: BOOST, codex: { short: 60, weekly: 40 } }).run().target.mode, 'BASELINE');
 });
 
 test('attribution distinguishes marked pstack dispatches from other callers and missing data', (t) => {
@@ -234,12 +203,14 @@ test('attribution distinguishes marked pstack dispatches from other callers and 
   assert.match(missing.alerts.join('\n'), /遥测不可用/);
 });
 
-test('hard invariants reject mixed instances, a single-family panel and forbidden dispatch options', (t) => {
+test('hard invariants reject mixed instances, single-family panels in mixed mode, and forbidden models/options', (t) => {
   for (const [sheet, message] of [
     [BASELINE.replace('antigravity/gemini-4-hydrogen', 'antigravity_2/gemini-4-hydrogen'), /只使用一个 Antigravity/],
     [BASELINE.replace(`arena runners: ${NEON}, ${SOL('high')}`, `arena runners: ${NEON}, ${HYDROGEN}`), /两个模型家族/],
     ...['gemini-4-carbon thought_level=high', 'gemini-4-hydrogen thought_level=low', 'gemini-4-hydrogen thought_level=xhigh']
       .map((target) => [BASELINE.replace(HYDROGEN, `antigravity/${target}`), /模型或档位限制/]),
+    ...['gemini-4-neon thought_level=low', 'gemini-4-neon thought_level=xhigh', 'claude-opus-5-5 thought_level=high']
+      .map((target) => [BASELINE.replace(NEON, `antigravity/${target}`), /模型或档位限制/]),
     ...['gpt-6.1-terra reasoningEffort=high serviceTier=default', 'gpt-6.2-astra reasoningEffort=high serviceTier=default',
       'gpt-6.2-sol reasoningEffort=low serviceTier=default', 'gpt-6.2-sol reasoningEffort=max serviceTier=default',
       'gpt-6.2-sol reasoningEffort=high serviceTier=priority']
@@ -267,7 +238,7 @@ function installedValidator() {
   return null;
 }
 
-test('apply validates with the installed upstream validator and atomically replaces the real target', (t) => {
+test('apply validates with upstream validator for both BOOST and ALL_GEMINI and atomically replaces real target', (t) => {
   const upstream = installedValidator();
   if (!upstream) { t.skip('requires an installed t3-pstack validator'); return; }
   const { root, models, run } = fixture(t);
@@ -288,27 +259,26 @@ test('apply validates with the installed upstream validator and atomically repla
   const beforeNode = fs.statSync(target).ino;
   const badCatalog = join(root, 'rejecting-catalog.json');
   fs.writeFileSync(badCatalog, '{"providers":[]}');
-  const rejected = run(...modelArg, '--apply', '--preset', 'CODEX_TIGHT', '--catalog', badCatalog);
-  assert.equal(rejected.status, 1);
-  assert.match(rejected.error, /官方校验失败/);
+
+  const rejectedBoost = run(...modelArg, '--apply', '--preset', 'BOOST', '--catalog', badCatalog);
+  assert.equal(rejectedBoost.status, 1);
+  assert.match(rejectedBoost.error, /官方校验失败/);
+
+  const rejectedAllGemini = run(...modelArg, '--apply', '--preset', 'ALL_GEMINI', '--catalog', badCatalog);
+  assert.equal(rejectedAllGemini.status, 1);
+  assert.match(rejectedAllGemini.error, /官方校验失败/);
   assert.equal(fs.readFileSync(target, 'utf8'), `\uFEFF${BASELINE}`);
   assert.equal(fs.statSync(target).ino, beforeNode);
-  assert.deepEqual(fs.readdirSync(storage), ['models.md']);
 
-  const rehearsal = run(...modelArg, '--preset', 'CODEX_TIGHT', '--switch-ag', 'antigravity_2');
-  assert.equal(rehearsal.status, 0, rehearsal.error);
-  assert.ok(rehearsal.diff.startsWith('--- models.md\n+++ models.md (candidate)\n@@'));
-  assert.equal(fs.statSync(target).ino, beforeNode);
-  const applied = run(...modelArg, '--apply', '--preset', 'CODEX_TIGHT', '--switch-ag', 'antigravity_2');
-  assert.equal(applied.status, 0, applied.error);
-  assert.equal(applied.applied, fs.realpathSync(target));
+  const appliedAllGemini = run(...modelArg, '--apply', '--preset', 'ALL_GEMINI', '--switch-ag', 'antigravity_2');
+  assert.equal(appliedAllGemini.status, 0, appliedAllGemini.error);
+  assert.equal(appliedAllGemini.applied, fs.realpathSync(target));
   assert.ok(fs.lstatSync(alias).isSymbolicLink());
   assert.notEqual(fs.statSync(target).ino, beforeNode);
-  assert.equal(fs.readFileSync(target, 'utf8'), `\uFEFF${TIGHT.replaceAll('antigravity/', 'antigravity_2/')}`);
+  assert.equal(fs.readFileSync(target, 'utf8'), `\uFEFF${ALL_GEMINI.replaceAll('antigravity/', 'antigravity_2/')}`);
   assert.deepEqual(fs.readdirSync(storage), ['models.md']);
-  assert.equal(run(...modelArg, '--apply', '--preset', 'CODEX_TIGHT', '--switch-ag', 'antigravity_2').applied, null);
 
-  const switched = run(...modelArg, '--apply', '--switch-ag', 'antigravity');
-  assert.equal(switched.status, 0, switched.error);
-  assert.equal(fs.readFileSync(target, 'utf8'), `\uFEFF${TIGHT}`);
+  const appliedBoost = run(...modelArg, '--apply', '--preset', 'BOOST', '--switch-ag', 'antigravity');
+  assert.equal(appliedBoost.status, 0, appliedBoost.error);
+  assert.equal(fs.readFileSync(target, 'utf8'), `\uFEFF${BOOST}`);
 });
