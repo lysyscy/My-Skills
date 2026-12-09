@@ -95,6 +95,29 @@ class ManagerChecks(PackageFixture):
         with self.assertRaisesRegex(manager.PackageError, 'Ambiguous.*directory'):
             self.preflight()
 
+    def test_chinese_library_directory_keeps_ascii_source_and_rejects_old_deployments(self):
+        slug = "first"
+        display_name = "中文技能"
+        skill_file = self.source / "skills" / slug / "SKILL.md"
+        self.write(f"skills/{slug}/SKILL.md",
+                   skill_file.read_text(encoding="utf-8").replace("name: first", f"name: {display_name}", 1))
+        self.revision = self.commit("name the fixture skill in Chinese")
+        record = self.fake.record(slug)
+        (self.fake.library / slug).rename(self.fake.library / display_name)
+        (self.fake.agent_root / slug).rename(self.fake.agent_root / display_name)
+        self.fake.copy_skill(slug, self.fake.library, directory=display_name)
+        self.fake.copy_skill(slug, self.fake.agent_root, directory=display_name)
+        record.update(name=display_name, path=str(self.fake.library / display_name))
+        self.fake.write_metadata(display_name, subpath=f"skills/{slug}")
+
+        plan = self.preflight()
+        self.assertEqual(plan["library_aliases"], {slug: display_name})
+        self.assertEqual(self.confirm(plan)["deployments"][slug], ["fixture"])
+
+        (self.fake.agent_root / slug).mkdir()
+        with self.assertRaisesRegex(manager.PackageError, "Unmanaged Agent entry preserved"):
+            self.preflight()
+
     def test_approved_rename_still_rejects_unknown_library_edits(self):
         record = self.fake.record('first')
         record['name'] = '旧名称'

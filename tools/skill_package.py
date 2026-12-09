@@ -27,6 +27,7 @@ from urllib.request import Request, urlopen
 
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|$)", re.S)
 SKILL_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+CHINESE_SKILL_NAME = re.compile(r"(?=.*[\u3400-\u4dbf\u4e00-\u9fff])[a-zA-Z0-9\u3400-\u4dbf\u4e00-\u9fff-]+")
 SKILL_FIELDS = {
     "name", "description", "license", "allowed-tools", "metadata", "compatibility",
     "disable-model-invocation", "user-invocable", "argument-hint",
@@ -829,10 +830,16 @@ class Package:
         agents = {agent["key"]: agent for agent in manager_json(cli, "agents", "list")}
         return library, Path(repository["metadata_dir"]).resolve() / "skills", records, agents
 
-    def manager_entry(self, records, library, name, display_name, *, allow_previous_name=False):
+    def library_directories(self, name, display_name):
         directories = {name}
         if previous := self.previous_skill_directories.get(name):
             directories.add(previous)
+        if CHINESE_SKILL_NAME.fullmatch(display_name):
+            directories.add(display_name)
+        return directories
+
+    def manager_entry(self, records, library, name, display_name, *, allow_previous_name=False):
+        directories = self.library_directories(name, display_name)
         expected_paths = {(library / directory).resolve() for directory in directories}
         matching = [record for record in records.values()
                     if record["name"] in directories or record["name"] == display_name or (isinstance(record.get("path"), str)
@@ -843,7 +850,7 @@ class Package:
         directory = Path(record["path"]).name if record else name
         if directory not in directories:
             raise PackageError(f"Skills Manager does not own the expected library entry: {name}")
-        for unused in directories - ({directory} if record else set()):
+        for unused in sorted(directories - ({directory} if record else set())):
             if (library / unused).exists() or linked(library / unused):
                 raise PackageError(f"Unmanaged library entry preserved: {unused}")
         if record and record["name"] != display_name:
@@ -861,16 +868,16 @@ class Package:
         return {"id": record["id"], **{key: sorted(record.get(key, []))
                 for key in ("tags", "preset_ids", "deployed_to")}}
 
-    def deployment(self, agents, key, name, entry):
+    def deployment(self, agents, key, name, display_name, entry):
         if key not in agents or not agents[key].get("skills_dir"):
             raise PackageError(f"Unknown managed deployment agent: {key}")
         agent_root = Path(agents[key]["skills_dir"])
         target = agent_root / entry.name
         if linked(target) and target.resolve() != entry.resolve():
             raise PackageError(f"Foreign managed deployment link preserved: {key}/{name}")
-        alternate = name if entry.name != name else self.previous_skill_directories.get(name)
-        if alternate and ((agent_root / alternate).exists() or linked(agent_root / alternate)):
-            raise PackageError(f"Unmanaged Agent entry preserved: {key}/{alternate}")
+        for alternate in sorted(self.library_directories(name, display_name) - {entry.name}):
+            if (agent_root / alternate).exists() or linked(agent_root / alternate):
+                raise PackageError(f"Unmanaged Agent entry preserved: {key}/{alternate}")
         return target
 
     def preflight(self, cli, revision, allowed_renames=None):
@@ -892,13 +899,15 @@ class Package:
                 renamed_skills[name] = record['name']
             if entry.name != name:
                 library_aliases[name] = entry.name
-            source_name = entry.name if record["name"] == entry.name else name
+            source_name = name
+            if entry.name == self.previous_skill_directories.get(name) == record["name"]:
+                source_name = entry.name
             self.manager_source(record, entry, metadata_root, source_name)
             if not self.known_skill_version(source_name, directory_fingerprint(entry)):
                 raise PackageError(f"Unknown library edits preserved: {name}")
             selections[name] = self.selection(record)
             for key in selections[name]["deployed_to"]:
-                target = self.deployment(agents, key, name, entry)
+                target = self.deployment(agents, key, name, display_name, entry)
                 if (target.exists() or linked(target)) and not self.known_skill_version(
                         source_name, directory_fingerprint(target)):
                     raise PackageError(f"Unknown Agent edits preserved: {key}/{name}")
@@ -911,19 +920,20 @@ class Package:
     def confirm_install(self, cli, revision, plan):
         self.require_revision(revision)
         library, metadata_root, records, agents = self.manager_context(cli)
-        names = self.discover()
+        display_names = {name: self.display_name(name) for name in self.discover()}
         if (plan.get("status") != "preflight_ok" or plan.get("revision") != revision
                 or plan.get("source") != str(self.root) or plan.get("library") != str(library)
-                or set(plan.get("skills", {})) != set(names)):
+                or set(plan.get("skills", {})) != set(display_names)):
             raise PackageError("Update plan does not match this source, revision, library and skill set")
         library_aliases = plan.get("library_aliases", {})
         if (not isinstance(library_aliases, dict)
-                or any(name not in names or directory != self.previous_skill_directories.get(name)
+                or any(name not in display_names or not isinstance(directory, str)
+                       or directory == name or directory not in self.library_directories(name, display_names[name])
                        for name, directory in library_aliases.items())):
             raise PackageError("Invalid library aliases in update plan")
         deployments = {}
-        for name in names:
-            record, entry = self.manager_entry(records, library, name, self.display_name(name))
+        for name, display_name in display_names.items():
+            record, entry = self.manager_entry(records, library, name, display_name)
             if entry.name != library_aliases.get(name, name):
                 raise PackageError(f"Manager library directory changed: {name}")
             self.manager_source(record, entry, metadata_root, name)
@@ -939,7 +949,7 @@ class Package:
                 raise PackageError(f"Manager library differs from the verified revision: {name}")
             deployments[name] = current["deployed_to"]
             for key in deployments[name]:
-                target = self.deployment(agents, key, name, entry)
+                target = self.deployment(agents, key, name, display_name, entry)
                 if directory_fingerprint(target) != expected:
                     raise PackageError(f"Managed deployment is missing or stale: {key}/{name}")
         return {"status": "installation_verified", "revision": revision, "library": str(library),
