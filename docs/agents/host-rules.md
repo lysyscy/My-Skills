@@ -29,3 +29,4 @@
 
 - **浏览路由**：公开静态页优先检索或抓取；本地开发预览优先用宿主内置预览；日常登录态 Edge 优先用宿主原生入口，否则按已装 `playwright-cli` 技能先以 `playwright-edge.cmd <session>` 启动、后续复用 `playwright-cli --session=<session>` 并以 `detach` 收尾；性能追踪、Lighthouse 等深度诊断仅在已配置时用隔离的 `edge-devtools`。
 - **技能路由**：仅找技能时只返回候选；经授权的安装与分发走 Skills Manager（`manage-skills`）；创建、维护或发布技能读取已验证的 `skill-package-ops` 入口，普通任务不触发技能包维护。
+- **Windows 管理员权限**：本机已装 `gsudo`（优先）与 Windows `sudo`，授权范围内需要管理员权限时直接用 `gsudo <命令>` 触发 UAC 提权申请并执行（输出直返终端），禁止看到非管理员终端就推给用户手动开管理员窗口复制粘贴。
