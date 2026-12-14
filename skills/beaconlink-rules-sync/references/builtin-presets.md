@@ -225,22 +225,31 @@ domain:claudeusercontent.com
 full:servd-anthropic-website.b-cdn.net
 ```
 
-## Gemini (`gemini`) → 美国家宽2（共 38 条）
+## Gemini (`gemini`) → 美国家宽2（共 61 条）
 
 ```text
 domain:ai.studio
 domain:aida.googleapis.com
 domain:aisandbox-pa.googleapis.com
 domain:aistudio.google.com
+domain:aitestkitchen.withgoogle.com
+domain:alkalicore-pa.googleapis.com
+domain:alkalimakersuite-pa.googleapis.com
+domain:alkalimakersuiteapplets.pa.googleapis.com
 domain:bard.google.com
 domain:deepmind.com
 domain:deepmind.google
+domain:enterprise-aisandbox-pa.googleapis.com
+domain:flow-content.google
 domain:flow.google
 domain:flow.google.com
+domain:flowmusic.google
+domain:flowmusic.google.com
 domain:geller-pa.googleapis.com
 domain:gemini.google
 domain:gemini.google.com
 domain:gemini.gstatic.com
+domain:gemma.ai
 domain:generativeai.google
 domain:generativelanguage.googleapis.com
 domain:jules.google
@@ -257,15 +266,29 @@ domain:opal.google
 domain:opal.google.com
 domain:proactivebackend-pa.googleapis.com
 domain:robinfrontend-pa.googleapis.com
+domain:scf.usercontent.goog
 domain:stitch.withgoogle.com
 full:ai.google.dev
+full:aisandbox-pa-webchannel.clients6.google.com
+full:aisandbox-pa.clients6.google.com
 full:alkalicore-pa.clients6.google.com
 full:alkalimakersuite-pa.clients6.google.com
+full:alkalimakersuiteapplets.pa.clients6.google.com
+full:appsgenaiserver-pa.clients.google.com
+full:appsgenaiserver-pa.clients6.google.com
+full:appsgenaiserver-pa.googleapis.com
+full:enterprise-aisandbox-pa-webchannel.clients6.google.com
+full:enterprise-aisandbox-pa.clients6.google.com
 full:geminiweb-pa.clients.google.com
 full:geminiweb-pa.clients6.google.com
+full:gweb-ai-sandbox-prod.appspot.com
+full:gweb-ai-sandbox-prod.firebaseapp.com
 full:notebooklm-pa.googleapis.com
 full:notebooklm.googleapis.com
+full:signaler-pa.apis-tpczero.goog
+full:webchannel-aisandbox-pa.clients6.google.com
 full:webchannel-alkalimakersuite-pa.clients6.google.com
+full:webchannel-alkalimakersuiteapplets.pa.clients6.google.com
 ```
 
 ## Antigravity (`antigravity`) → 美国家宽2（共 14 条）
@@ -287,7 +310,7 @@ full:antigravity-hub-auto-updater-974169037036.us-central1.run.app
 regexp:(^|\.)[a-z0-9-]*cloudcode-pa(\.sandbox)?\.googleapis\.com$
 ```
 
-## 谷歌 (`google`) → 美国家宽2（共 93 条）
+## 谷歌 (`google`) → 美国家宽2（共 123 条）
 
 ```text
 domain:1e100.net
@@ -360,6 +383,7 @@ domain:google.ro
 domain:google.ru
 domain:google.se
 domain:google.sk
+domain:googleapis.cn
 domain:googleapis.com
 domain:googleapps.com
 domain:googleartproject.com
@@ -377,10 +401,39 @@ domain:googleplay.com
 domain:googlescholar.com
 domain:googlesource.com
 domain:googleusercontent.com
+domain:googlezip.net
 domain:gstatic.com
+domain:gvt1-cn.com
 domain:gvt1.com
+domain:gvt2-cn.com
 domain:gvt2.com
+domain:gvt3.com
 domain:recaptcha.net
+domain:scholar.google.bg
+domain:scholar.google.cat
+domain:scholar.google.co.cr
+domain:scholar.google.co.ve
+domain:scholar.google.com.bo
+domain:scholar.google.com.cu
+domain:scholar.google.com.do
+domain:scholar.google.com.ec
+domain:scholar.google.com.gt
+domain:scholar.google.com.ly
+domain:scholar.google.com.ni
+domain:scholar.google.com.pa
+domain:scholar.google.com.pr
+domain:scholar.google.com.py
+domain:scholar.google.com.sv
+domain:scholar.google.com.uy
+domain:scholar.google.cz
+domain:scholar.google.hn
+domain:scholar.google.hr
+domain:scholar.google.li
+domain:scholar.google.lt
+domain:scholar.google.lv
+domain:scholar.google.si
 domain:wide.l.google.com
 domain:withgoogle.com
+domain:xn--ngstr-cn-8za9o.com
+domain:xn--ngstr-lra8j.com
 ```
