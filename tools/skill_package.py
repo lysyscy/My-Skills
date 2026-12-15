@@ -57,7 +57,7 @@ COUPLING_TOOL_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".ps1"}
 COUPLING_IGNORED_DIRECTORIES = {
     ".artifacts", ".cache", ".git", ".mypy_cache", ".nox", ".pytest_cache",
     ".ruff_cache", ".scratch", ".tox", ".venv", ".worktrees",
-    "__pycache__", "build", "dist", "node_modules", "venv",
+    "__pycache__", "build", "dist", "node_modules", "output", "venv",
 }
 # These paths document concrete adapters, installed software, or historical evidence.
 COUPLING_PATH_OWNERS = {
