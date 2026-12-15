@@ -23,6 +23,9 @@
 | 候选对象 | `actions` | 非空动作数组。每个动作包含 `when`、`work`、`verify`。 |
 | 候选对象 | `notice` | 可省略。出现时用一句话写用户会受到的具体影响。 |
 | 候选对象 | `source` | 可省略。出现时为带主机名的有效 HTTPS URL。 |
+| 候选对象 | `scope` | 可省略。作用域枚举：`global-sync`（全局升级并同步消费项目）、`global-only`（纯全局共用）、`project-only`（仅该项目，全局仅缓存）。提供时报告优先按波及面物理分区展示。 |
+| 候选对象 | `adaptation` | 可省略。新特性适配状态枚举：`action`（需改配置/代码或试撤补丁）、`benefit`（新特性直接受益、免改代码）、`skip-feature`（有新特性但本机不用）、`routine`（常规补丁）。 |
+| 候选对象 | `verify` | 可省略。对象 `{ "level": "none"|"auto"|"manual", "kinds": ["test"|"lint"|"build"|"service"] }`，描述升完是否需要验证及验证类型。 |
 
 ### 决定、操作、提醒与待办
 

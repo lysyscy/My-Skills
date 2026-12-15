@@ -86,6 +86,61 @@
   .paused { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .8rem; }
   .paused h2 { font-size:.85rem; }
   .paused p { font-size:.85rem; color:var(--muted); }
+  /* 3-layer decision-first single-column layout (active when scope/adaptation/verify are present) */
+  body.decision-mode .masthead, body.decision-mode .layout { max-width:54rem; }
+  body.decision-mode .masthead { padding-block:1.65rem 1.25rem; }
+  body.decision-mode h1 { font-size:1.65rem; }
+  body.decision-mode .layout { display:block; padding-block:1.35rem 2.75rem; }
+  body.decision-mode nav, body.decision-mode .decision-summary { display:none !important; }
+  .layer { display:grid; gap:.55rem; }
+  .layer + .layer { margin-top:1.45rem; }
+  .layer-head { display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; }
+  .layer-head h2 { font-size:1rem; font-weight:700; color:var(--ink); }
+  .layer-head span { font-size:.82rem; color:var(--muted); }
+  .action-card {
+    background:#fffbf5; border:1px solid #ecc79c; border-left:4px solid #b45309;
+    border-radius:.6rem; padding:.9rem 1.05rem; display:grid; gap:.5rem;
+  }
+  .action-card-top { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.35rem .8rem; }
+  .action-card-title { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; font-weight:700; font-size:.96rem; }
+  .action-why { font-size:.88rem; color:#5a3210; }
+  .action-choices { margin:.15rem 0 0; padding-inline-start:1.15rem; font-size:.85rem; }
+  .action-choices li + li { margin-top:.3rem; }
+  .action-choices p { margin:.12rem 0 0; color:var(--muted); }
+  .clean-list { background:var(--white); border:1px solid var(--line); border-radius:.6rem; overflow:hidden; }
+  .clean-item { border-bottom:1px solid #e6ece7; }
+  .clean-item:last-child { border-bottom:0; }
+  .clean-row {
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:baseline;
+    gap:.35rem .75rem; padding:.72rem .95rem;
+  }
+  .clean-row:hover { background:#f6faf7; }
+  .clean-body { min-width:0; display:grid; gap:.18rem; }
+  .clean-title-line { display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem .65rem; }
+  .clean-name { font-weight:660; font-size:.92rem; }
+  .clean-ver { font:.8rem/1.3 "IBM Plex Mono",Consolas,monospace; font-variant-numeric:tabular-nums; color:var(--muted); }
+  .clean-ver strong { color:var(--accent); font-weight:700; }
+  .clean-summary { font-size:.84rem; color:var(--muted); }
+  .scope-pill {
+    display:inline-block; padding:.1rem .44rem; border-radius:.3rem; font-size:.74rem; font-weight:650; white-space:nowrap;
+    background:#eef2ef; color:var(--muted);
+  }
+  .scope-pill.global-sync { background:var(--soft); color:var(--accent); }
+  .scope-pill.global-only { background:#e7f0f4; color:#1c5266; }
+  .manual-pill { display:inline-block; padding:.1rem .44rem; border-radius:.3rem; font-size:.74rem; font-weight:650; background:var(--warn-bg); color:var(--warn); white-space:nowrap; }
+  .item-drawer { background:#f8fbf9; border-top:1px dashed var(--line); padding:.75rem 1rem .85rem; font-size:.83rem; }
+  .quiet-box { background:var(--white); border:1px solid var(--line); border-radius:.6rem; padding:.7rem .95rem; }
+  .quiet-box summary { cursor:pointer; font-weight:650; font-size:.88rem; color:var(--muted); list-style-position:outside; }
+  .quiet-box[open] summary { color:var(--ink); margin-bottom:.65rem; }
+  .quiet-list { border-top:1px solid #e6ece7; }
+  .quiet-foot { display:grid; gap:.65rem; margin-top:.65rem; }
+  .quiet-foot h3 { font-size:.85rem; color:var(--muted); margin-bottom:.25rem; }
+  .quiet-foot ul { margin:0; padding-inline-start:1.15rem; font-size:.84rem; color:var(--muted); }
+  .quiet-foot li + li { margin-top:.22rem; }
+  @media (max-width:40rem) {
+    .clean-row { grid-template-columns:minmax(0,1fr) auto; }
+    .clean-row > .scope-pill { grid-column:1 / -1; justify-self:start; }
+  }
   @media (max-width:55rem) { .layout { display:block; } nav { position:static; display:flex; flex-wrap:wrap; margin-bottom:1.2rem; } nav a { padding:.25rem .45rem; } .masthead { padding-top:1.6rem; } }
   @container (width < 50rem) {
     table, tbody { display:block; min-width:0; }
@@ -126,6 +181,12 @@
   const navigation = document.getElementById('groups');
   const modern = data.schema === 2;
   const allRows = data.groups.flatMap(group => group.items);
+  const useSignals = modern && !results && allRows.some(row => row.scope || row.adaptation || row.verify);
+  const scopeShortLabels = {
+    'global-sync': '全局→联动',
+    'global-only': '纯全局',
+    'project-only': '项目内',
+  };
   const resultStatuses = {
     completed: ['已完成', 'complete'],
     installed: ['已安装到磁盘', 'worktree'],
@@ -235,6 +296,54 @@
     add(block, collapsed ? 'summary' : 'h2', `${title} · ${values.length} 项`);
     const entries = add(block, 'ul');
     values.forEach(value => add(entries, 'li', value));
+  }
+
+  function renderItemDrawer(parent, item, button) {
+    const drawer = add(parent, 'div', '', 'item-drawer');
+    drawer.id = `detail-${item.id}`;
+    drawer.hidden = true;
+    button.setAttribute('aria-controls', drawer.id);
+    const fields = add(drawer, 'dl');
+    for (const [label, value] of Object.entries(item.details)) {
+      add(fields, 'dt', label);
+      add(fields, 'dd', value);
+    }
+    add(fields, 'dt', '执行动作');
+    renderActions(add(fields, 'dd'), item.actions, 'work');
+    add(fields, 'dt', '核对办法');
+    renderActions(add(fields, 'dd'), item.actions, 'verify');
+    if (item.source) {
+      add(fields, 'dt', '上游链接');
+      const link = add(add(fields, 'dd'), 'a', '查看来源');
+      link.href = item.source;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    button.addEventListener('click', () => {
+      drawer.hidden = !drawer.hidden;
+      button.setAttribute('aria-expanded', String(!drawer.hidden));
+      button.textContent = drawer.hidden ? '细则' : '收起';
+    });
+  }
+
+  function renderCleanListItem(parent, item) {
+    const box = add(parent, 'div', '', 'clean-item');
+    box.id = `candidate-${item.id}`;
+    const row = add(box, 'div', '', 'clean-row');
+    const scopeKey = item.scope ?? 'project-only';
+    add(row, 'span', scopeShortLabels[scopeKey] ?? '项目内', `scope-pill ${scopeKey}`);
+    const body = add(row, 'div', '', 'clean-body');
+    const top = add(body, 'div', '', 'clean-title-line');
+    add(top, 'span', item.target, 'clean-name');
+    const ver = add(top, 'span', '', 'clean-ver');
+    ver.append(`${item.current} → `);
+    add(ver, 'strong', item.candidate);
+    const summary = item.details['重点更新'] ?? item.details['适配结论'];
+    if (summary) add(body, 'p', summary, 'clean-summary');
+    const btn = add(row, 'button', '细则', 'detail-button');
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    renderItemDrawer(box, item, btn);
   }
 
   function renderRow(table, item) {
@@ -365,43 +474,163 @@
     if (operations.length) renderOperations(operations);
   }
 
-  data.groups.forEach((group, index) => {
-    const anchor = `group-${index}`;
-    add(navigation, 'a', group.name).href = `#${anchor}`;
-    const section = add(report, 'section');
-    section.id = anchor;
-    const title = add(section, 'div', '', 'group-title');
-    add(title, 'h2', group.name).id = `${anchor}-title`;
-    add(title, 'span', `${group.items.length} 项`);
-    const wrapper = add(section, 'div', '', 'table-wrap');
-    wrapper.tabIndex = 0;
-    wrapper.setAttribute('role', 'region');
-    wrapper.setAttribute('aria-labelledby', `${anchor}-title`);
-    const table = add(wrapper, 'table');
-    table.setAttribute('role', 'table');
-    if (results) table.className = 'results-table';
-    const heading = add(add(table, 'thead'), 'tr');
-    for (const label of columns) add(heading, 'th', label).scope = 'col';
-    group.items.forEach(item => renderRow(table, item));
-  });
+  if (useSignals) {
+    document.body?.classList?.add('decision-mode');
+    const decisionByCandidate = new Map((data.decisions ?? []).filter(d => d.candidateId).map(d => [d.candidateId, d]));
+    const opCandidateIds = new Set((data.operations ?? []).filter(o => o.candidateId).map(o => o.candidateId));
+    const layer1 = [];
+    const layer2 = [];
+    const layer3 = [];
+    for (const item of allRows) {
+      const needsYou = item.adaptation === 'action'
+        || item.verify?.level === 'manual'
+        || decisionByCandidate.has(item.id)
+        || opCandidateIds.has(item.id);
+      if (needsYou) layer1.push(item);
+      else if (item.adaptation === 'benefit' || item.scope === 'global-sync' || item.scope === 'global-only') layer2.push(item);
+      else layer3.push(item);
+    }
 
-  if (results) {
-    renderList('result-notes', '本批说明', results.notes ?? []);
-    if (modern) renderList('original-notices', '原计划提醒', data.notices, true);
-    else renderList('pending', '旧批次备注', data.pending, true);
-  } else if (modern) {
-    renderList('notices', '你留意一下', data.notices);
-    if (data.followups.length) renderFollowups(data.followups);
+    counts.textContent = '';
+    for (const [count, label] of [
+      [layer1.length, '项需你拍板/动手'],
+      [layer2.length, '项值得扫一眼'],
+      [layer3.length, '组常规自动更新'],
+    ]) {
+      const part = add(counts, 'span');
+      add(part, 'strong', String(count));
+      part.append(` ${label}`);
+    }
+
+    // Layer 1: Action Required
+    const l1 = add(report, 'section', '', 'layer');
+    const l1Head = add(l1, 'div', '', 'layer-head');
+    add(l1Head, 'h2', layer1.length ? `需要你拍板或动手 · ${layer1.length} 项` : '本批无需你拍板或动手');
+    if (layer1.length) add(l1Head, 'span', '除下面列出项外，其余均全自动执行与验证');
+    if (!layer1.length) {
+      add(l1, 'div', '所有升级项均无需改配置或人工介入，可直接「开工」。', 'no-decisions');
+    } else {
+      for (const item of layer1) {
+        const card = add(l1, 'article', '', 'action-card');
+        card.id = `candidate-${item.id}`;
+        const top = add(card, 'div', '', 'action-card-top');
+        const title = add(top, 'div', '', 'action-card-title');
+        const scopeKey = item.scope ?? 'project-only';
+        add(title, 'span', scopeShortLabels[scopeKey] ?? '项目内', `scope-pill ${scopeKey}`);
+        add(title, 'span', `${item.id} · ${item.target}`);
+        const ver = add(title, 'span', '', 'clean-ver');
+        ver.append(`${item.current} → `);
+        add(ver, 'strong', item.candidate);
+        if (item.verify?.level === 'manual') add(title, 'span', '升完需人工/重启', 'manual-pill');
+        const btn = add(top, 'button', '细则', 'detail-button');
+        btn.type = 'button';
+        btn.setAttribute('aria-expanded', 'false');
+
+        const decision = decisionByCandidate.get(item.id);
+        add(card, 'p', decision ? decision.action : (item.notice ?? item.details['适配结论'] ?? item.details['重点更新']), 'action-why');
+        if (decision) {
+          const ul = add(card, 'ul', '', 'action-choices');
+          decision.options.forEach((opt, idx) => {
+            const li = add(ul, 'li');
+            add(li, 'strong', opt.label);
+            if (idx === decision.recommendation) add(li, 'span', '推荐', 'badge');
+            add(li, 'p', opt.impact);
+          });
+        }
+        renderItemDrawer(card, item, btn);
+      }
+    }
+    // Standalone decisions/operations not tied to a candidate row
+    for (const d of (data.decisions ?? []).filter(x => !x.candidateId)) {
+      const card = add(l1, 'article', '', 'action-card');
+      add(card, 'strong', `${d.target} · ${d.action}`);
+    }
+    for (const op of (data.operations ?? []).filter(x => !x.candidateId)) {
+      const card = add(l1, 'article', '', 'action-card');
+      add(card, 'strong', `需要你操作 · ${op.target}：${op.action}`);
+    }
+
+    // Layer 2: Worth Knowing
+    if (layer2.length) {
+      const l2 = add(report, 'section', '', 'layer');
+      const l2Head = add(l2, 'div', '', 'layer-head');
+      add(l2Head, 'h2', `值得扫一眼 · ${layer2.length} 项`);
+      add(l2Head, 'span', '全自动升级并验证，但有新特性收益或涉及本机全局');
+      const list = add(l2, 'div', '', 'clean-list');
+      for (const item of layer2) renderCleanListItem(list, item);
+    }
+
+    // Layer 3: Quiet Auto & Background
+    const l3 = add(report, 'section', '', 'layer');
+    if (layer3.length) {
+      const quiet = add(l3, 'details', '', 'quiet-box');
+      add(quiet, 'summary', `常规自动更新 · ${layer3.length} 组（仅改项目锁、不改代码、全自动验证，无需操心）`);
+      const list = add(quiet, 'div', '', 'quiet-list');
+      for (const item of layer3) renderCleanListItem(list, item);
+    }
+    const hasMeta = (data.notices?.length || data.followups?.length || data.current?.length || data.paused?.length);
+    if (hasMeta) {
+      const bg = add(l3, 'details', '', 'quiet-box');
+      const parts = [];
+      if (data.notices?.length) parts.push(`${data.notices.length} 条提醒`);
+      if (data.followups?.length) parts.push(`${data.followups.length} 项备忘`);
+      if (data.current?.length) parts.push(`${data.current.length} 条无更新`);
+      if (data.paused?.length) parts.push(`${data.paused.length} 项暂停`);
+      add(bg, 'summary', `其他背景信息（${parts.join(' · ')}）`);
+      const foot = add(bg, 'div', '', 'quiet-foot');
+      const addMiniList = (heading, entries) => {
+        if (!entries?.length) return;
+        const wrap = add(foot, 'div');
+        add(wrap, 'h3', heading);
+        const ul = add(wrap, 'ul');
+        entries.forEach(text => add(ul, 'li', text));
+      };
+      addMiniList('你留意一下', data.notices);
+      addMiniList('备忘与跟进', (data.followups ?? []).map(f => `${f.target}：${f.status}`));
+      addMiniList('确认无更新', data.current);
+      addMiniList('暂停更新', data.paused);
+    }
   } else {
-    renderList('pending', '旧批次备注', data.pending);
+    data.groups.forEach((group, index) => {
+      const anchor = `group-${index}`;
+      add(navigation, 'a', group.name).href = `#${anchor}`;
+      const section = add(report, 'section');
+      section.id = anchor;
+      const title = add(section, 'div', '', 'group-title');
+      add(title, 'h2', group.name).id = `${anchor}-title`;
+      add(title, 'span', `${group.items.length} 项`);
+      const wrapper = add(section, 'div', '', 'table-wrap');
+      wrapper.tabIndex = 0;
+      wrapper.setAttribute('role', 'region');
+      wrapper.setAttribute('aria-labelledby', `${anchor}-title`);
+      const table = add(wrapper, 'table');
+      table.setAttribute('role', 'table');
+      if (results) table.className = 'results-table';
+      const heading = add(add(table, 'thead'), 'tr');
+      for (const label of columns) add(heading, 'th', label).scope = 'col';
+      group.items.forEach(item => renderRow(table, item));
+    });
   }
-  renderList('current', results ? '批前确认无更新' : '确认无更新', data.current, true);
 
-  if (data.paused.length) {
-    const paused = add(report, 'aside', '', 'other paused');
-    paused.setAttribute('aria-labelledby', 'paused-heading');
-    add(paused, 'h2', results ? '批前就暂停的范围' : '暂停更新').id = 'paused-heading';
-    add(paused, 'p', data.paused.join('；'));
+  if (!useSignals) {
+    if (results) {
+      renderList('result-notes', '本批说明', results.notes ?? []);
+      if (modern) renderList('original-notices', '原计划提醒', data.notices, true);
+      else renderList('pending', '旧批次备注', data.pending, true);
+    } else if (modern) {
+      renderList('notices', '你留意一下', data.notices);
+      if (data.followups.length) renderFollowups(data.followups);
+    } else {
+      renderList('pending', '旧批次备注', data.pending);
+    }
+    renderList('current', results ? '批前确认无更新' : '确认无更新', data.current, true);
+
+    if (data.paused.length) {
+      const paused = add(report, 'aside', '', 'other paused');
+      paused.setAttribute('aria-labelledby', 'paused-heading');
+      add(paused, 'h2', results ? '批前就暂停的范围' : '暂停更新').id = 'paused-heading';
+      add(paused, 'p', data.paused.join('；'));
+    }
   }
 </script>
 </html>

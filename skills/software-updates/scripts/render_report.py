@@ -15,6 +15,10 @@ BATCH_FIELDS = {'batch', 'caption', 'groups', 'current', 'paused'}
 ITEM_TEXT_FIELDS = ('target', 'current', 'candidate')
 USER_ACTION_FIELDS = {'target', 'action', 'waiting'}
 RESULT_STATES = {'completed', 'installed', 'local', 'committed', 'pushed', 'confirmed', 'skipped', 'pending'}
+SCOPE_VALUES = {'global-sync', 'global-only', 'project-only'}
+ADAPTATION_VALUES = {'action', 'benefit', 'skip-feature', 'routine'}
+VERIFY_LEVELS = {'none', 'auto', 'manual'}
+VERIFY_KINDS = {'test', 'lint', 'build', 'service'}
 
 
 def unique_keys(pairs):
@@ -129,6 +133,20 @@ def validate_user_actions(entries, key, candidate_ids):
             validate_choices(entry, label)
 
 
+def validate_verify(value, label):
+    require_object(value, label, {'level', 'kinds'})
+    if value['level'] not in VERIFY_LEVELS:
+        raise ValueError(f'{label}.level must be one of {sorted(VERIFY_LEVELS)!r}')
+    require_list(value['kinds'], f'{label}.kinds')
+    seen_kinds = set()
+    for index, kind in enumerate(value['kinds']):
+        if not isinstance(kind, str) or kind not in VERIFY_KINDS:
+            raise ValueError(f'{label}.kinds[{index}] must be one of {sorted(VERIFY_KINDS)!r}')
+        if kind in seen_kinds:
+            raise ValueError(f'{label}.kinds[{index}] duplicates {kind!r}')
+        seen_kinds.add(kind)
+
+
 def validate_groups(groups, *, legacy):
     text_fields = (*ITEM_TEXT_FIELDS, 'risk', 'action') if legacy else ITEM_TEXT_FIELDS
     flag_fields = ('safe', 'ready') if legacy else ('ready',)
@@ -136,7 +154,7 @@ def validate_groups(groups, *, legacy):
     optional = ('source',)
     if not legacy:
         fields.add('actions')
-        optional += ('notice',)
+        optional += ('notice', 'scope', 'adaptation', 'verify')
 
     require_nonempty_list(groups, 'groups')
     seen = set()
@@ -171,6 +189,12 @@ def validate_groups(groups, *, legacy):
                 validate_actions(item['actions'], f'{identifier}.actions')
                 if 'notice' in item:
                     require_text(item['notice'], f'{identifier}.notice')
+                if 'scope' in item and item['scope'] not in SCOPE_VALUES:
+                    raise ValueError(f'{identifier}.scope must be one of {sorted(SCOPE_VALUES)!r}')
+                if 'adaptation' in item and item['adaptation'] not in ADAPTATION_VALUES:
+                    raise ValueError(f'{identifier}.adaptation must be one of {sorted(ADAPTATION_VALUES)!r}')
+                if 'verify' in item:
+                    validate_verify(item['verify'], f'{identifier}.verify')
     return seen
 
 
