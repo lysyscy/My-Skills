@@ -38,7 +38,7 @@
     },
     {
       "path": ".github",
-      "owner": "个人技能包维护者",
+      "owner": "个人技能维护者",
       "class": "source",
       "git_policy": "tracked",
       "manager": "none",
@@ -98,7 +98,7 @@
     },
     {
       "path": "skills",
-      "owner": "个人技能包维护者",
+      "owner": "个人技能维护者",
       "class": "source",
       "git_policy": "tracked",
       "manager": "none",
@@ -112,17 +112,17 @@
       "class": "source",
       "git_policy": "tracked",
       "manager": "none",
-      "retention": "保留覆盖在用功能的测试和夹具",
+      "retention": "保留技能脚本单元测试",
       "exit_condition": "功能退役或替代测试生效后移除",
       "apply_eligible": false
     },
     {
       "path": "tools",
-      "owner": "个人技能包维护者",
+      "owner": "个人技能维护者",
       "class": "source",
       "git_policy": "tracked",
       "manager": "none",
-      "retention": "保存包核验、工具入口和目录审计清单",
+      "retention": "保存产物运行时、旧指令对比工具和目录审计清单",
       "exit_condition": "替代相应维护或验证入口后移除",
       "apply_eligible": false
     }

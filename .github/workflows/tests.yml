@@ -18,5 +18,5 @@ jobs:
         run: uv sync --locked
       - name: Check Python lint
         run: uv run ruff check skills tools tests
-      - name: Run tests
+      - name: Run skill script unit tests
         run: uv run python -m unittest discover -s tests -v

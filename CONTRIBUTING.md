@@ -4,9 +4,7 @@
 
 ## 开发与检查
 
-Python 工具只用标准库，由 [pyproject.toml](pyproject.toml)、[uv.lock](uv.lock) 和 [.python-version](.python-version) 管理；用 `uv sync` 准备环境，经 `uv run` 执行。检查命令以 [skill-package.json](skill-package.json) 为准。[GitHub Actions](.github/workflows/tests.yml) 在推送和 PR 时运行检查，不执行发布、部署或技能同步。
-
-隔离依据现有 [setup 夹具](tests/setup_fixture.py)、[包核验](tests/test_skill_package.py)、[Manager核验](tests/test_manager_sync.py)和[分发测试](tests/test_distribution.py)。测试写入限临时本地仓及夹具目录，Manager fake 只响应查询；实际文件缺失、陈旧、独有修改和错误来源必须被拒绝。分发测试使用本地裸仓与接收端克隆，覆盖 CI 失败、未推送备份、unknown 和恢复校准边界。
+Python 工具只用标准库，由 [pyproject.toml](pyproject.toml)、[uv.lock](uv.lock) 和 [.python-version](.python-version) 管理；用 `uv sync` 准备环境，经 `uv run` 执行。[GitHub Actions](.github/workflows/tests.yml) 在推送和 PR 时执行 `uv run ruff check skills tools tests` 和下方单元测试。
 
 ## 修改技能与文档
 
@@ -18,10 +16,12 @@ Python 工具只用标准库，由 [pyproject.toml](pyproject.toml)、[uv.lock](
 
 临时资源按[本项目资源规则](docs/guides/workspace-lifecycle.md)退出，保留原件、独有状态、其他任务与必要恢复依据。
 
-技能运行所需规则、脚本和参考保留在所属技能内，避免安装单个技能后丢失依赖。需要验证行为变化时按[轻量观察与严格对照的分支](skills/skill-package-ops/references/behavior-evaluation.md)取证，文件与结构通过不代替真实消费效果；已固定运行保留原基线。
+技能运行所需规则、脚本和参考保留在所属技能内，避免安装单个技能后丢失依赖。技能行为变化需核实实际消费效果，已固定运行保留原基线。
 
 ## 保存与分发
 
-授权、远端、发布分支及 CI 以 [skill-package.json](skill-package.json) 为唯一配置，本次请求优先。按[包操作](skills/skill-package-ops/references/package-operations.md)定位维护源、保存源码、核对 CI，并用 Skills Manager 分发和核验备份。根工具负责核验。只在维护源编辑技能。
+1. 在维护源编辑技能和配套资源。
+2. 运行 `uv run python -m unittest discover -s tests -v`，确认单元测试通过。
+3. 按授权通过 Skills Manager 同步目标宿主并核对安装结果。
 
 项目方法绑定、记忆身份和旧运行例外见[workflow](docs/agents/workflow.md)。历史试跑仅供追溯，不证明当前安装、实体设备或业务验收。
