@@ -39,7 +39,7 @@
 - 未决验收和有效回退按下节保护。已有登记沿原期限，不追溯缩短。
 - 期限按起算时刻计算，不能在起算当日就扣掉一天；用统一时间标准计算，向用户显示本地时间。
 
-上述期限不追溯覆盖已在运行的旧任务、项目特例或现有材料登记。改变已采用规则按 setup 的受控更新流程执行。
+上述期限不追溯覆盖已在运行的旧任务、项目特例或现有材料登记。改变已采用规则须按项目授权范围执行。
 
 ### 5. 未决事项局部保护
 
@@ -80,7 +80,7 @@
 
 ## 本项目实际接入
 
-新开发产物使用当前检出的 `.artifacts/runs/<组>`；`.artifacts/` 下仅新增的 `runs/` 纳入 Git 忽略规则。项目入口是 `tools/artifact_lifecycle.py`，加载 `tools/_vendor/setup_solo_workflow` 下随仓固定的运行时。采用源见该目录的 [deployment.json](../../tools/_vendor/setup_solo_workflow/deployment.json)。升级由 setup 从已验证版本部署，运行时副本不单独维护。其他新检出需要生成产物时，先由 setup 接入该检出的专用根。
+新开发产物使用当前检出的 `.artifacts/runs/<组>`；`.artifacts/` 下仅新增的 `runs/` 纳入 Git 忽略规则。项目入口是 `tools/artifact_lifecycle.py`，加载 `tools/_vendor/setup_solo_workflow` 下随仓固定的运行时。采用源见该目录的 [deployment.json](../../tools/_vendor/setup_solo_workflow/deployment.json)。新检出确需启用时，核实专用目录为空并取得授权后，从仓根运行 `uv run python tools/_vendor/setup_solo_workflow/artifact_lifecycle.py enroll --root .artifacts/runs --project .`。
 
 从项目根运行 `uv run python -B -X utf8 tools/artifact_lifecycle.py <动作>`：
 
@@ -89,11 +89,11 @@
 - `close --group <标识>` 封存当阶段输出；`work` 当即到期，证据按已定用途传 `--deadline`（带时区）或 `--days 30/60`。未决用 `hold --group <标识> --reason <原因> --condition <解除条件>`；复查及解除由实际负责人执行。
 - `check` 只读核验。`close` 不实际删除，`sweep` 会遍历整个登记根并删除符合条件的材料；只在整根处置已有授权时运行。新根未加入定时任务。
 
-旧 AppData 运行区 `C:\Users\Administrator\AppData\Local\AgentArtifacts\projects\my-skills` 保留原登记和定时任务。仍消费该根的运行继续使用已安装 setup 的 `scripts/artifact_lifecycle.py` 和显式旧 `--root`。原有生产者的固定输出、系统临时 API 和旧目录沿各自规则退出。原始输入或永久数据不写入新运行区。
+旧 AppData 运行区 `C:\Users\Administrator\AppData\Local\AgentArtifacts\projects\my-skills` 保留原登记和定时任务。旧运行沿原固定版本和显式旧 `--root` 执行，更新已安装技能前先核对定时任务的实际脚本路径。原有生产者的固定输出、系统临时 API 和旧目录沿各自规则退出。原始输入或永久数据不写入新运行区。
 
 ## 已核实的原生产者
 
-- `tools/skill_package.py` 的结果为stdout，运行日志由调用方选择路径；新调用方使用本项目登记入口。`workspace_check.py paths`为只读路径查询，不伪装成会创建/结项的产物生产者。
+- `tools/skill_package.py` 的结果为stdout，运行日志由调用方选择路径；新调用方使用本项目登记入口。
 - `project-handoff/scripts/compaction_reminder.py` 产生会话状态并继续被hook读取，由该技能现有状态生命周期管理；不把会话状态复制为可自动删除的证据。
 - 包测试使用系统TemporaryDirectory和本地隔离仓，沿原生退出机制；源码、模板和安装记录不进入通用到期清理。
 

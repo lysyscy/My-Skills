@@ -4,8 +4,10 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
-SOURCE = Path(__file__).resolve().parents[1] / 'skills/setup-solo-workflow/scripts/artifact_lifecycle.py'
+SOURCE = Path(__file__).resolve().parents[1] / 'tools/_vendor/setup_solo_workflow/artifact_lifecycle.py'
 spec = importlib.util.spec_from_file_location('lifecycle', SOURCE)
+if spec is None or spec.loader is None:
+    raise ImportError(f'Cannot load {SOURCE}')
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 

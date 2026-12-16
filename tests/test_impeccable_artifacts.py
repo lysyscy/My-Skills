@@ -8,7 +8,7 @@ import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'skills/setup-solo-workflow/scripts'
+SCRIPTS = Path(__file__).resolve().parents[1] / 'tools/_vendor/setup_solo_workflow'
 sys.path.insert(0, str(SCRIPTS))
 adapter = import_module('impeccable_artifacts')
 life = adapter.life

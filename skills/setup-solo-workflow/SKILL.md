@@ -1,26 +1,32 @@
 ---
 name: setup-solo-workflow
-description: 为新项目接入个人工作规则，或按批准范围更新活动项目的规则部署；不用于普通开发时查阅执行方法。
+description: 为个人新项目建立 AGENTS.md 与提交前检查，或按明确范围补齐现有项目的开发工具配置。日常开发沿项目现行规则执行。
 disable-model-invocation: true
 ---
 
-# 接入与更新项目规则
+# 接入个人开发工作流
 
-先确认目标项目集合、接入或更新范围及授权。分析请求只输出差异建议；不扫描所有目录后推定都可更新。模板是布置输入，日常任务读取项目或宿主已采用的内容。
+## 先确认项目边界
 
-1. 读取目标的真实入口、项目事实、已有修改、安装来源和已采用版本。复用其 CONTRIBUTING、规范及专题指南，不为标准目录名创建重复正文。
-2. 选用 [模板清单](templates/README.md) 中的必要模块，从项目代码与配置取得命令、数据目标和消费者。采用 pstack 时，按 [pstack 接入](references/pstack.md) 布置工程方法、项目验证和产物入口。原件、凭据和服务状态留在原处。
-3. 首次接入明确文件主人；更新比较旧模板、新模板与项目现状。保护项目适配和本地修订；冲突先列出，不整文件覆盖。已有采用记录只保来源和版本，不另建平行台账。
-4. 显示将新增、替换、删除的规则、适用范围与影响，按用户已批准内容执行；尚未批准的规则变化保持候选。相同输入再次更新应没有变化。
-5. 准备项目规则并核对宿主能读取项目入口，再切换项目入口。接入产物管理时，按[产物接入](references/artifact-lifecycle.md#setup部署与项目默认)部署固定版本配套工具到项目，日常命令使用项目已部署实现，核内容、来源及重复部署无变化。核链接、实际加载和相关检查。活动任务保持原基线，切换需在安全边界明确采用点。宿主全局规则缺失时，记录缺口并交宿主维护入口处理。若当前工作站维护有软件更新清单（如 `workstation/ops/software-updates/inventory.json`），新项目首次接入或项目路径迁移时，顺手在清单登记/更新该项目的极简入口（只写项目路径与探针类型，不手抄依赖包列表，由直接依赖自动发现接管）。
-6. 分别报告源模板、项目采用和宿主加载结果；一个项目更新不代表所有目标完成。保存、发布与安装按当次授权。
+1. 从仓根检查工作树、暂存区、已有指令、CI、钩子、包清单和锁文件。确定各语言的工作目录与现有验证命令。
+2. 只合并缺项，保留本地适配和其他任务的修改。已有等效检查时复用原入口。重复执行应无差异。
+3. 只读请求给出建议。全局安装、替换已有 Git 钩子、修改宿主配置、提交和推送各自需要授权。
 
-项目需要派生状态页或阶段收尾时读 [文档操作](references/doc-ops.md)。选择目录治理档位、登记根文件或检查保留条件时读 [目录治理](references/directory-governance.md)。接入静态检查、注释守卫或制定废代码清理规则时读 [代码守卫](references/code-guardrails.md)。日常目录核对随交差自动执行。
+## 按技术栈布置
 
-新建或改变环境时读 [环境接入](references/environment.md)；决定新产物落点时读 [目录设计](references/document-layout.md)；文档职责调整读 [文档职责](references/documentation.md)，维护文本读 [文档维护](references/document-maintenance.md)，专项迁移读 [迁移](references/document-migration.md)。这些是 setup 的接入方法，不是每次开发的必读链。
+模板默认各工具从仓根执行。多包项目同步调整工作目录、文件匹配和 CI 命令，删去未采用的钩子。
 
-用户明确接入共享记忆时读 [记忆接入](references/memory-adoption.md)。Hindsight 保留经验、偏好和决定背景，不替代项目规则、用户授权或确定性检查。
+- 用 [项目入口](templates/AGENTS.example.md) 写根目录 `AGENTS.md`。换成真实路径与可执行命令，删除空项，控制在 60 行内。
+- 合并 [Git 属性](templates/gitattributes.example) 到 `.gitattributes`。保留二进制、生成文件与特殊编码约定，避免整仓重写。
+- 合并 [提交检查](templates/pre-commit-config.example.yaml) 到 `.pre-commit-config.yaml`。保留凭据文件拦截、prek 内置检查和固定版本的 Betterleaks。
+- Python 项目用 `uv add --dev ruff ty` 补齐缺失依赖，合并 [Python 配置](templates/ruff-pyproject.example.toml) 到 `pyproject.toml`。按项目最低 Python 版本选择规则。
+- TypeScript 项目用 `pnpm add -D oxlint oxlint-tsgolint` 补齐开发依赖，按 [Oxlint 配置](templates/oxlintrc.example.json) 合并 `.oxlintrc.json`。核对 tsconfig，非 React 项目移除相关插件和规则。
 
-产物生命周期接入与通用工具配置见 [产物生命周期](references/artifact-lifecycle.md)；接入仅面向已明确采用的项目，不自动清理旧材料、不接管未登记目录，也不替工作站直接安装定时调度。
+## 验证接入
 
-项目使用Impeccable且本次接入其过程产物时，按[Impeccable适配](references/impeccable-artifacts.md)部署并验证原生路径与登记/消费/收尾链。
+1. 复用已有 prek。采用 uv 管理时用 `uv add --dev prek`，以下命令加 `uv run --locked` 前缀。
+2. 执行 `prek validate-config .pre-commit-config.yaml`。检查 `core.hooksPath` 和原钩子，在授权范围内执行 `prek install`。
+3. 在隔离 Git 仓用空的 `.env.local` 和 `.env.example` 分别运行 `prek run block-env --files <文件>`，确认前者被拦截、后者豁免。
+4. 执行 `uv run --locked ruff check .`、`uv run --locked ty check` 或 `pnpm exec oxlint .`，按实际技术栈选择，并运行项目测试。
+5. 在干净的隔离副本运行 `prek run --all-files`，检查自动修复差异。CI 用相同锁文件与检查入口，类型检查单独运行。
+6. 回读项目入口、配置和 Git 差异，报告已启用项、实际结果和未验证范围。保留原有失败证据。

@@ -17,7 +17,7 @@ def main(argv):
     if any(arg.split('=', 1)[0] in {'--r', '--ro', '--roo', '--root'} for arg in own_args):
         raise SystemExit('Project output root is fixed')
     if action == 'enroll':
-        raise SystemExit('Use setup to enroll the output root for this checkout')
+        raise SystemExit('See docs/guides/artifact-lifecycle.md to enroll this checkout')
     if action == 'register' and not any(arg.split('=', 1)[0] == '--kind' for arg in own_args):
         raise SystemExit('Choose --kind work, evidence, or permanent explicitly; retain evidence for a named use')
     return subprocess.run(

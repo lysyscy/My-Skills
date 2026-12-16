@@ -4,6 +4,7 @@ import json
 from pathlib import Path, PurePosixPath
 import shutil
 import unittest
+from typing import TypedDict
 
 from setup_fixture import check, check_migration, consume, git, link_directory, prepare, prepare_migration, put, read, summary
 
@@ -51,7 +52,7 @@ class SetupFixtureTests(unittest.TestCase):
         self.assertIn("package.json", rules)
         self.assertIn("当前宿主的 pstack 入口", rules)
         self.assertIn("通过当前宿主调用 create-verification-skill", rules)
-        self.assertNotRegex(entry + rules, r"to-spec|to-tickets|triage|code-review|implement-solo-spec")
+        self.assertNotRegex(entry + rules, r"to-spec|to-tickets|triage|code-review")
 
     def test_new_product_files_and_commits_are_rejected(self):
         project = self.root / "existing"
@@ -266,6 +267,13 @@ def read_pinned_reference(catalog, owner, resource):
     return target.read_bytes()
 
 
+class ResourceRecord(TypedDict):
+    origin: str
+    owner: str
+    entry: str
+    expected: dict[str, str]
+
+
 class RealResourceLayoutTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="real-resource-layout-")
@@ -274,16 +282,18 @@ class RealResourceLayoutTests(unittest.TestCase):
         source = Path(__file__).resolve().parents[1]
         policy = json.loads((source / "skill-package.json").read_text(encoding="utf-8"))
         self.assertEqual(policy["remote"], "https://github.com/lysyscy/My-Skills.git")
-        self.catalog = []
-        for directory, owner, resource in (("independent/library-a", "setup-solo-workflow", "references/document-maintenance.md"),
-                                           ("unrelated/library-b", "skill-package-ops", "references/package-operations.md"),
-                                           ("another/location-c", "implement-solo-spec", "SKILL.md")):
+        self.catalog: list[ResourceRecord] = []
+        for directory, owner, resource in (("independent/library-a", "setup-solo-workflow", "templates/AGENTS.example.md"),
+                                           ("unrelated/library-b", "skill-package-ops", "references/package-operations.md")):
             original = source / "skills" / owner
             target = self.root / directory / owner
             shutil.copytree(original, target)
             resources = [resource]
-            if owner == "implement-solo-spec":
-                resources.extend("references/" + name + ".md" for name in ("coordination",))
+            if owner == "setup-solo-workflow":
+                resources.extend("templates/" + name for name in (
+                    "pre-commit-config.example.yaml", "gitattributes.example",
+                    "ruff-pyproject.example.toml", "oxlintrc.example.json",
+                ))
             if owner == "skill-package-ops":
                 resources.append("references/behavior-evaluation.md")
             self.catalog.append({"origin": "lysyscy/My-Skills", "owner": owner,
@@ -298,16 +308,13 @@ class RealResourceLayoutTests(unittest.TestCase):
             self.assertEqual(text, (Path(record["entry"]).parent / resource).read_bytes())
         self.assertNotEqual(Path(self.catalog[0]["entry"]).parent.parent, Path(self.catalog[1]["entry"]).parent.parent)
 
-    def test_copied_entry_reaches_its_actual_coordination_resource(self):
-        record = next(r for r in self.catalog if r["owner"] == "implement-solo-spec")
-        execution = read_pinned_reference(self.catalog, record["owner"], "SKILL.md").decode("utf-8")
-        for name in ("coordination",):
-            self.assertIn(name + ".md", execution)
-            resource = "references/" + name + ".md"
-            actual = read_pinned_reference(self.catalog, record["owner"], resource)
-            self.assertEqual(actual, (Path(record["entry"]).parent / resource).read_bytes())
-            self.assertGreater(len(actual), 100)
-        self.assertNotEqual(Path(record["entry"]).parent.parent, Path(self.catalog[0]["entry"]).parent.parent)
+    def test_standalone_setup_reaches_starter_templates(self):
+        record = self.catalog[0]
+        entry = Path(record["entry"]).read_text(encoding="utf-8")
+        for resource in record["expected"]:
+            with self.subTest(resource=resource):
+                self.assertIn(f"]({resource})", entry)
+                self.assertTrue(read_pinned_reference(self.catalog, record["owner"], resource))
 
     def test_behavior_protocol_is_shipped_and_reachable_without_adjacent_skills(self):
         record = next(r for r in self.catalog if r["owner"] == "skill-package-ops")
@@ -319,11 +326,6 @@ class RealResourceLayoutTests(unittest.TestCase):
                                 (root / "references/package-operations.md", "behavior-evaluation.md")):
             self.assertIn(f"]({target})", pointer.read_text(encoding="utf-8"))
             self.assertEqual((pointer.parent / target).read_bytes(), actual)
-        setup = next(r for r in self.catalog if r["owner"] == "setup-solo-workflow")
-        scenario = Path(setup["entry"]).parent / "references/setup-evaluation.md"
-        scenario_text = scenario.read_text(encoding="utf-8")
-        self.assertIn("skill-package-ops", scenario_text)
-        self.assertIn("references/behavior-evaluation.md", scenario_text)
         foreign = dict(record, origin="other/skills")
         with self.assertRaisesRegex(ValueError, "missing or ambiguous"):
             read_pinned_reference([foreign], record["owner"], resource)
@@ -374,9 +376,9 @@ class RealResourceLayoutTests(unittest.TestCase):
         outside.mkdir()
         resource = next(iter(record["expected"]))
         shutil.copyfile(Path(record["entry"]).parent / resource, outside / "real.md")
-        link_directory(outside, Path(record["entry"]).parent / "references/escape")
+        link_directory(outside, Path(record["entry"]).parent / "templates/escape")
         with self.assertRaisesRegex(ValueError, "outside owner"):
-            read_pinned_reference([record], record["owner"], "references/escape/real.md")
+            read_pinned_reference([record], record["owner"], "templates/escape/real.md")
 
 
 if __name__ == "__main__":

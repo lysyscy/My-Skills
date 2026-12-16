@@ -1,0 +1,37 @@
+repos:
+  - repo: local
+    hooks:
+      - id: block-env
+        name: Check credential filenames
+        entry: 请移除暂存的凭据文件
+        language: fail
+        files: '(?i)(^|/)(\.env(\..*)?|.*\.env)$'
+        exclude: '(^|/)\.env\.example$'
+  - repo: builtin
+    hooks:
+      - id: check-merge-conflict
+      - id: check-json
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: mixed-line-ending
+      - id: fix-byte-order-marker
+        exclude: '(?i)\.ps1$'
+  - repo: local
+    hooks:
+      - id: ruff
+        name: Ruff
+        language: system
+        entry: uv run --locked ruff check
+        files: '\.pyi?$'
+      - id: oxlint
+        name: Oxlint
+        language: system
+        entry: pnpm exec oxlint .
+        files: '\.([cm]?[jt]sx?|json)$'
+        pass_filenames: false
+  - repo: https://github.com/betterleaks/betterleaks
+    rev: a3c0cbf77ff855d0d11eae82ee5c695d154316e2
+    hooks:
+      - id: betterleaks

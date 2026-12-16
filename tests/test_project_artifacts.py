@@ -8,18 +8,19 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'skills/setup-solo-workflow/scripts'
+SCRIPTS = Path(__file__).resolve().parents[1] / 'tools/_vendor/setup_solo_workflow'
 
 
 def module(name):
     spec = importlib.util.spec_from_file_location(name, SCRIPTS / (name + '.py'))
+    if spec is None or spec.loader is None:
+        raise ImportError(f'Cannot load {name} from {SCRIPTS}')
     value = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(value)
     return value
 
 
 m = module('artifact_lifecycle')
-installer = module('deploy_artifact_runtime')
 
 
 class ProjectArtifactsTests(unittest.TestCase):
@@ -144,6 +145,8 @@ with m.consume(Path(sys.argv[2]),'one'):
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  text=True, encoding='utf-8')
         try:
+            if child.stdout is None:
+                self.fail('Child stdout pipe unavailable')
             self.assertEqual(child.stdout.readline().strip(), 'ready')
             self.assertEqual(m.sweep(self.root, True, self.at(10))[0]['status'], 'busy')
             with self.assertRaisesRegex(ValueError, 'consumer'):
@@ -191,58 +194,6 @@ with m.consume(Path(sys.argv[2]),'one'):
         with self.assertRaises((OSError, ValueError)):
             m.enrolled(self.root)
 
-
-class RuntimeDeploymentTests(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.project = Path(self.temp.name)
-        self.revision = 'a' * 40
-
-    def test_dry_run_and_idempotent_deployment_work_without_personal_install(self):
-        self.assertEqual(installer.deploy(self.project, self.revision)['status'], 'planned')
-        self.assertEqual(list(self.project.iterdir()), [])
-        result = installer.deploy(self.project, self.revision, apply=True)
-        self.assertEqual(result['status'], 'deployed')
-        deployed = Path(result['runtime'])
-        self.assertEqual(deployed.read_bytes(), installer.SOURCE.read_bytes())
-        before = {str(p): p.read_bytes() for p in self.project.rglob('*') if p.is_file()}
-        self.assertFalse(installer.deploy(self.project, self.revision, apply=True)['changed'])
-        self.assertEqual(before, {str(p): p.read_bytes() for p in self.project.rglob('*') if p.is_file()})
-        command = subprocess.run([sys.executable, '-B', str(deployed), 'check', '--root', result['output']],
-                                 cwd=self.project, capture_output=True, text=True, encoding='utf-8')
-        self.assertEqual(command.returncode, 0, command.stderr)
-        self.assertEqual(json.loads(command.stdout), [])
-
-    def test_local_edits_and_unowned_files_are_not_overwritten(self):
-        result = installer.deploy(self.project, self.revision, apply=True)
-        deployed = Path(result['runtime'])
-        deployed.write_text('unique local implementation', encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'local runtime edits'):
-            installer.deploy(self.project, 'b' * 40, apply=True)
-        self.assertEqual(deployed.read_text(), 'unique local implementation')
-
-    def test_upgrade_adds_adapter_but_protects_unowned_adapter(self):
-        with patch.object(installer, 'SOURCES', (installer.SOURCE,)):
-            installer.deploy(self.project, self.revision, apply=True)
-        target = self.project / installer.RELATIVE / 'impeccable_artifacts.py'
-        target.write_text('unique', encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'not owned'):
-            installer.deploy(self.project, 'b' * 40, apply=True)
-        self.assertEqual(target.read_text(), 'unique')
-        target.unlink()  # synthetic test-only file
-        installer.deploy(self.project, 'b' * 40, apply=True)
-        self.assertEqual(target.read_bytes(), installer.SOURCE.with_name(target.name).read_bytes())
-        self.assertFalse(installer.deploy(self.project, 'b' * 40)['changed'])
-
-    def test_existing_unregistered_output_is_not_adopted(self):
-        output = self.project / '.artifacts/runs'
-        output.mkdir(parents=True)
-        (output / 'business.txt').write_text('original', encoding='utf-8')
-        with self.assertRaises((OSError, ValueError)):
-            installer.deploy(self.project, self.revision, apply=True)
-        self.assertFalse((self.project / installer.RELATIVE).exists())
-        self.assertEqual((output / 'business.txt').read_text(), 'original')
 
 if __name__ == '__main__':
     unittest.main()
