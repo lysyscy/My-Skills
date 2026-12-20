@@ -4,8 +4,8 @@ venv/
 __pycache__/
 *.py[cod]
 
-# Registered development artifacts for this checkout
-/.artifacts/runs/
+# Local scratch workspace (auto-quarantined after 14 idle days)
+/.scratch/
 
 # Local credentials and operating system files
 .env

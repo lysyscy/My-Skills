@@ -10,7 +10,7 @@
 - [setup-solo-workflow](skills/setup-solo-workflow/SKILL.md) 用于新项目接入。按技术栈选用五份模板，配置 AGENTS.md、Git 属性、prek、Betterleaks 和语言检查。
 - [project-handoff](skills/project-handoff/SKILL.md)：个人维护的交接保存与提醒；完整资源和计数器同源维护，上游来源及许可见技能维护页。
 
-本项目的资料与运行产物按[项目资源规则](docs/guides/workspace-lifecycle.md)处理；其他项目按各自已采用正文运行。
+本项目的临时资源与验证边界按[项目资源规则](docs/guides/workspace-lifecycle.md)处理；其他项目按各自已采用正文运行。
 
 本仓入口见[工作流绑定](docs/agents/workflow.md)，结构见[架构](docs/architecture.md)。普通维护按[贡献指南](CONTRIBUTING.md)执行。
 

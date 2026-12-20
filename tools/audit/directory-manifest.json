@@ -1,8 +1,7 @@
 {
   "version": 1,
   "hard_protected": [
-    ".git",
-    ".artifacts"
+    ".git"
   ],
   "root_files": [
     ".gitattributes",
@@ -16,16 +15,6 @@
     "uv.lock"
   ],
   "directories": [
-    {
-      "path": ".artifacts",
-      "owner": "运行负责人",
-      "class": "artifact",
-      "git_policy": "local",
-      "manager": "项目产物运行时",
-      "retention": "runs/ 由 Git 忽略，保留已登记产物，旧运行沿用原保留记录",
-      "exit_condition": "运行负责人核对登记、租约和旧运行的恢复用途后结项",
-      "apply_eligible": false
-    },
     {
       "path": ".git",
       "owner": "Git",
@@ -60,10 +49,10 @@
       "path": ".scratch",
       "owner": "任务负责人",
       "class": "work",
-      "git_policy": "local",
-      "manager": "任务负责人",
-      "retention": "活动任务的 Markdown 和未决材料保留到交接或结项",
-      "exit_condition": "结论归入正式文件后按任务退出规则核查",
+      "git_policy": "ignored",
+      "manager": "任务负责人与 workstation 过期隔离",
+      "retention": "单一本地临时工作区（Git 忽略）；顶层条目闲置超 14 天自动移入 D:\\_quarantine 保留 14 天后清除",
+      "exit_condition": "结论归入正式文档或源码后手动清空，或到期由 workstation 自动隔离回收",
       "apply_eligible": false
     },
     {
@@ -122,7 +111,7 @@
       "class": "source",
       "git_policy": "tracked",
       "manager": "none",
-      "retention": "保存产物运行时、旧指令对比工具和目录审计清单",
+      "retention": "保存旧指令对比工具和目录审计清单",
       "exit_condition": "替代相应维护或验证入口后移除",
       "apply_eligible": false
     }

@@ -142,6 +142,59 @@ class SetupSoloWorkflowTest(unittest.TestCase):
         self.assertNotIn(".artifacts/runs", self.agents_text)
         self.assertNotIn("T0 ", self.agents_text)
 
+    def test_single_scratch_contract_and_retired_artifact_lifecycle(self):
+        for retired in (".artifacts/runs", "artifact_lifecycle.py", "managed_runs"):
+            self.assertNotIn(retired, self.skill_text)
+            self.assertNotIn(retired, self.agents_text)
+
+        self.assertIn("scratch_dirs", self.skill_text)
+        self.assertIn("stale_days: 14", self.skill_text)
+        self.assertIn("workstation/components/artifact-cleanup/config.json", self.skill_text)
+        self.assertIn(r"D:\_quarantine", self.skill_text)
+        self.assertIn("Package-Scoped", self.skill_text)
+        self.assertIn("Day-0", self.skill_text)
+
+        gitignore_lines = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertIn("/.scratch/", gitignore_lines)
+        self.assertNotIn("/.artifacts/runs/", gitignore_lines)
+
+        self.assertFalse((ROOT / "tools" / "artifact_lifecycle.py").exists())
+        self.assertFalse((ROOT / "tools" / "_vendor" / "setup_solo_workflow").exists())
+        self.assertFalse((ROOT / "docs" / "guides" / "artifact-lifecycle.md").exists())
+
+        manifest = json.loads(
+            (ROOT / "tools" / "audit" / "directory-manifest.json").read_text(encoding="utf-8")
+        )
+        self.assertNotIn(".artifacts", manifest["hard_protected"])
+        dirs_by_path = {entry["path"]: entry for entry in manifest["directories"]}
+        self.assertNotIn(".artifacts", dirs_by_path)
+        self.assertEqual(dirs_by_path[".scratch"]["git_policy"], "ignored")
+
+        doc_paths = [
+            ROOT / "AGENTS.md",
+            ROOT / "CONTRIBUTING.md",
+            ROOT / "README.md",
+            ROOT / "docs" / "architecture.md",
+            *(ROOT / "docs" / "agents").glob("*.md"),
+            *(ROOT / "docs" / "guides").glob("*.md"),
+        ]
+        for doc_path in doc_paths:
+            text = doc_path.read_text(encoding="utf-8")
+            self.assertNotIn("artifact-lifecycle.md", text, str(doc_path))
+            self.assertNotIn(".artifacts/runs", text, str(doc_path))
+            for link in re.findall(r"\[[^]]+\]\(([^)]+)\)", text):
+                target = link.split("#", 1)[0]
+                if not target or re.match(r"(?:[a-z]+:)?//", target):
+                    continue
+                self.assertTrue((doc_path.parent / target).exists(), f"{doc_path}: {link}")
+
+        handoff_ref = (
+            ROOT / "skills" / "project-handoff" / "references" / "handoff.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn(".scratch/<effort>/handoff.md", handoff_ref)
+        self.assertIn(r"D:\_quarantine", handoff_ref)
+        self.assertIn("docs/status.md", handoff_ref)
+
     def test_ruff_template_live_scratch_exclusion_and_ratchet(self):
         ruff_bin = shutil.which("ruff")
         if ruff_bin is None:

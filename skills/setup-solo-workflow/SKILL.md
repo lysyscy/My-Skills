@@ -33,7 +33,7 @@ disable-model-invocation: true
 
 用 [项目入口模板](templates/AGENTS.example.md) 合并根目录或目标包 `AGENTS.md`，落地时将全部 `<...>` 占位符替换为真实路径与可执行命令，删去不适用段落、HTML 注释、不存在的文档链接与未采用技术栈行，不留占位符，控制在 60 行内。按需合并 [Git 属性模板](templates/gitattributes.example)（保留二进制、生成文件与特殊编码约定，避免整仓重写）、[提交检查模板](templates/pre-commit-config.example.yaml)、[Python 配置](templates/ruff-pyproject.example.toml) 和 [Oxlint 配置](templates/oxlintrc.example.json)，只采用已安装且实际使用的工具。
 
-普通项目默认不创建 `.artifacts/runs` 或 `artifact_lifecycle.py`，仅当项目确有复杂运行产物租约与到期治理需求时单独升级接入。不默认生成 `CLAUDE.md`，保持单一 `AGENTS.md`。启用 `.scratch/` 时写入 `.gitignore` 或 `.git/info/exclude`，语言和格式扫描排除 `.scratch/`、构建输出与缓存，凭据文件与密钥内容检查不得排除 `.scratch/`。日常探索结论先提纯 3–5 行进 `DECISIONS.md` 或 1 行进 `AGENTS.md`，再清空 `.scratch/`。
+所有项目统一使用仓根 `.scratch/` 作为唯一本地临时工作区。不默认生成 `CLAUDE.md`，保持单一 `AGENTS.md`。启用 `.scratch/` 时将 `/.scratch/` 写入 `.gitignore` 或 `.git/info/exclude`，语言和格式扫描排除 `.scratch/`、构建输出与缓存，凭据文件与密钥内容检查（`block-env`、`betterleaks`）不得排除 `.scratch/`。日常探索结论先提纯 3–5 行进 `DECISIONS.md` 或 1 行进 `AGENTS.md`，再清空 `.scratch/`；Repo-Scoped 项目启用 `.scratch/` 并获用户确认后，默认同步登记到 `D:/dev/tooling/workstation/components/artifact-cleanup/config.json` 的 `scratch_dirs`（`stale_days: 14`，超 14 天闲置自动移入 `D:\_quarantine` 保留 14 天后清除）。
 
 保持幂等：只合并缺项、保护本地适配与他任务改动、复用已有等效检查，二次重跑应零差异；当重跑触发条件出现时再安全增量升档。
 
@@ -56,15 +56,14 @@ disable-model-invocation: true
 - **已验证**：逐项写清通过、失败及原因、未执行及原因（未执行不得算通过）。
 - **未启用及升档条件**：说明当前未启用的护栏与未来升档触发条件。
 - **等待用户授权项**（如有）：如全局安装、替换既有 Git 钩子、登记 `workstation/`。
-- **下次重跑触发条件**：新增 `pyproject.toml`/`package.json`/`go.mod`、新增锁文件、新增 monorepo 子包、测试或 CI 命令变化、开始产生 `.artifacts/runs` 产物、或命中下方任一 `workstation/` 可选登记条件。
+- **下次重跑触发条件**：新增 `pyproject.toml`/`package.json`/`go.mod`、新增锁文件、新增 monorepo 子包、测试或 CI 命令变化、Day-0 项目启用 `.scratch/`、或命中下方任一 `workstation/` 登记条件。
 
-`workstation/` 登记以下均为可选建议（非强制门槛）；仅在用户要求或命中对应可观测条件时在回执中列出建议项与依据，不复制依赖清单，也不直接修改 `workstation/`：
+`workstation/` 登记须先在回执中列出登记项与依据，获用户确认后再修改 `workstation/`，不复制依赖清单：
 
-- `watched_repos`（Code Guard）：同时满足“长期维护的独立仓（Repo-Scoped）+ 含真实业务代码或关键本机配置 + 已启用静态检查或防漂移校验”时建议登记；实验仓与单包子目录默认不登。
-- `scratch_dirs`（过期自动隔离）：仓根已启用 `.scratch/` 且持续产生探索文件（需按天自动隔离陈旧目录）时建议登记；Day-0 仓与复用根仓 `.scratch/` 的 `Package-Scoped` 子包不登。
-- `managed_runs`：仅当仓内同时存在 `.artifacts/runs` 生成方与 `artifact_lifecycle.py` 时建议登记。
-- `ops/software-updates/inventory.json`：仅当项目属于长期使用的个人自建应用/工具，或需例行跟踪直接依赖更新时建议登记。
-- `directory-manifest.json`：仅当仓根曾反复出现未归位文件或已引入目录准入校验时建议登记。
-- `offdisk-backup`：仅当项目包含无法仅靠 Git 远端重建的本地业务数据、非仓内配置或关键工作区时建议登记。
+- `scratch_dirs`（默认联动，过期自动隔离）：Repo-Scoped 项目启用仓根 `.scratch/` 并获用户确认后，默认同步登记到 `D:/dev/tooling/workstation/components/artifact-cleanup/config.json` 的 `scratch_dirs`（`stale_days: 14`，超 14 天闲置移入 `D:\_quarantine` 保留 14 天后清除）。复用根仓 `.scratch/` 的 `Package-Scoped` 子包不重复登记；未启用 `.scratch/` 的 Day-0 项目暂不登记，待启用后再登。
+- `watched_repos`（可选，Code Guard）：同时满足“长期维护的独立仓（Repo-Scoped）+ 含真实业务代码或关键本机配置 + 已启用静态检查或防漂移校验”时建议登记；实验仓与单包子目录默认不登。
+- `ops/software-updates/inventory.json`（可选）：仅当项目属于长期使用的个人自建应用/工具，或需例行跟踪直接依赖更新时建议登记。
+- `directory-manifest.json`（可选）：仅当仓根曾反复出现未归位文件或已引入目录准入校验时建议登记。
+- `offdisk-backup`（可选）：仅当项目包含无法仅靠 Git 远端重建的本地业务数据、非仓内配置或关键工作区时建议登记。
 
 最后回读目标项目入口、合并后的配置与 `git status` / `git diff`，只报告真实运行结果与未验证范围。

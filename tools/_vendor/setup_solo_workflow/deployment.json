@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "source": "lysyscy/My-Skills:skills/setup-solo-workflow/scripts",
-  "revision": "b79459ef3fe162816a81c443ecf9ff40abbe8949",
-  "files": {
-    "artifact_lifecycle.py": "73fde12a70a57671407de7f8636e5d6d259c063b731445e2947587473826f957",
-    "impeccable_artifacts.py": "7fecf758b6a771bd84e6b90129b33558ad2eb2cc702e28a620baa4bb9bb17aa2"
-  }
-}

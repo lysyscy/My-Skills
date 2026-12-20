@@ -26,7 +26,7 @@
 
 ## 临时工作区（启用 `.scratch/` 时保留）
 
-临时探索放 `.scratch/`（已在 `<.gitignore 或 .git/info/exclude>` 忽略；语言和格式扫描排除它，凭据与密钥扫描仍覆盖它）。收尾先把已证实结论提纯 3–5 行进 `DECISIONS.md` 或 1 行进本文件，再清空 `.scratch/`。
+临时探索放 `.scratch/`（已在 `<.gitignore 或 .git/info/exclude>` 忽略；语言和格式扫描排除它，凭据与密钥扫描仍覆盖它；闲置超 14 天由 workstation 自动移入 `D:\_quarantine` 保留 14 天后清除）。收尾先把已证实结论提纯 3–5 行进 `DECISIONS.md` 或 1 行进本文件，再清空 `.scratch/`。
 
 ## 授权边界
 

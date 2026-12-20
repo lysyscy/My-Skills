@@ -8,4 +8,4 @@ project-handoff自带Codex/Claude生命周期适配器及模板，状态只归�
 
 `tests/` 使用标准库 unittest 验证交接、Claude 钩子、软件更新报告和 BeaconLink 规则同步脚本。实际宿主加载与部署效果另行核验。
 
-[本项目产物指南](guides/artifact-lifecycle.md)记录固定运行时、登记根与旧运行边界。运行时随仓保留，独立于新项目接入。
+[本项目资源规则](guides/workspace-lifecycle.md)记录仓根 `.scratch/` 单一临时工作区及 workstation 14 天自动隔离回收边界。

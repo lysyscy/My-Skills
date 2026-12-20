@@ -28,8 +28,8 @@
 
 本机路径映射将 `D:/dev/tooling` 下的 My-Skills 和 workstation 归入 `coding-agent::tooling`。维护工作树沿既有项目身份解析，按当前宿主诊断核实路由。个人技能的采用背景和维护经验归共享库，业务记忆留在业务项目。当前方法、许可、安装／发布和验收边界以本仓技能与清单为准。
 
-## 已接入的个人产物生命周期
+## 临时工作区与待办落盘
 
-2026-10-30 采用个人包 `e1ab206` 的旧运行区。2026-11-11 切换本项目新开发产物到项目内固定运行时，版本以部署清单为准。固定旧任务从[资源入口](../guides/workspace-lifecycle.md)选路。
+本地临时文件统一放入仓根 `.scratch/`，14 天闲置自动隔离回收规则见[项目资源规则](../guides/workspace-lifecycle.md)。
 
-pstack 待办优先用宿主计划工具。需要落盘的决策日志和待办文件按[产物接入](../guides/artifact-lifecycle.md#本项目实际接入)登记为 `work`，在返回的 `.artifacts/runs/<run-id>/` 目录内通过租约读写。当前固定运行时用 `close --group <run-id>` 结项。组内即时释放用的 `--discard-work` 待运行时升级后启用。
+pstack 待办优先用宿主计划工具；需要落盘的决策日志和待办文件放入 `.scratch/<effort>/`，任务收尾后先将有效结论归入正式文档再清理。
