@@ -10,13 +10,11 @@
 
 ## 全局指令由 Magpie 管理
 
-2026-11-11 按用户要求，Codex、DSH、MiniMax Code 与 WorkBuddy 的全局指令管理和分发移交 Magpie Library → Instructions。在标为「使用中」的 `Shared agent instructions · tooling` 集合中维护共同指令，确认它关联本仓的 [host-rules.md](host-rules.md)。各宿主附加正文在 Magpie 的对应 Agent 附加内容中维护。共同源由 Git 保留版本；在 Magpie 编辑关联正文会写回该文件。
+全局指令由 Magpie Library 统一管理与分发，共同正文关联本仓的 [host-rules.md](host-rules.md)（由 Git 保留版本，在 Magpie 编辑关联正文会写回该文件）；各宿主附加内容在 Magpie 对应条目中维护。
 
-更新时先读取 Magpie 活动集合、关联文件及目标宿主现有有效指令。共同规则可通过 Magpie 或关联源编辑；宿主差异在 Magpie 的附加内容中修改，通过 Magpie 同步。核目标文件受管段只有一份、内容与来源一致，并区分文件同步与宿主实际加载。项目自己的 AGENTS.md、技能分发与 Hindsight 的职责不变。
+更新时先核对 Magpie 活动集合、关联文件及目标宿主现有有效指令，经 Magpie 同步后确认目标受管段唯一且内容一致，并区分文件同步与宿主实际加载。项目自己的 AGENTS.md、技能分发与 Hindsight 职责不变。
 
-原 [host-adapters.md](host-adapters.md) 仅保留移交时的历史快照，`tools/host_instructions.py` 仅保留为旧文本的只读比较工具；二者不再生成或部署现行全局指令。未来调整规则内容仍按当前请求和维护授权进行，不从旧快照恢复覆盖 Magpie 的有效增量。
-
-首次移交已核 Codex、DSH 的有效正文与迁移前相同，保留各自适配；Codex 本次会话已重新加载受管入口。随后按用户明确要求，MiniMax 清空旧自由内容和附加内容，只采用当前共同规则；WorkBuddy 采用共同规则及两条附加偏好：Python 依赖优先沿项目既有 uv 配置，包源遵循锁文件和明确配置；会话结束不自动打开生成文件。两端自由内容已清空，WorkBuddy 其他设置保持原样。Magpie 原生备份和本次迁移证据保留恢复依据；其余客户端未扩展分发。
+已退役的文档与脚本直接删除，历史仅留 Git，不在现行目录保留只读快照。
 
 ## 检查、隔离与保存
 

@@ -4,7 +4,7 @@
 
 ## 开发与检查
 
-Python 工具只用标准库，由 [pyproject.toml](pyproject.toml)、[uv.lock](uv.lock) 和 [.python-version](.python-version) 管理；用 `uv sync` 准备环境，经 `uv run` 执行。[GitHub Actions](.github/workflows/tests.yml) 在推送和 PR 时执行 `uv run ruff check skills tools tests` 和下方单元测试。
+Python 脚本只用标准库，由 [pyproject.toml](pyproject.toml)、[uv.lock](uv.lock) 和 [.python-version](.python-version) 管理；用 `uv sync` 准备环境，经 `uv run` 执行。推送和 PR 的必跑检查命令以 [GitHub Actions](.github/workflows/tests.yml) 为唯一真源。
 
 ## 修改技能与文档
 
@@ -21,7 +21,7 @@ Python 工具只用标准库，由 [pyproject.toml](pyproject.toml)、[uv.lock](
 ## 保存与分发
 
 1. 在维护源编辑技能和配套资源。
-2. 运行 `uv run python -m unittest discover -s tests -v`，确认单元测试通过。
+2. 按 [GitHub Actions](.github/workflows/tests.yml) 中的检查命令验证 lint 与单元测试通过。
 3. 按授权通过 Skills Manager 同步目标宿主并核对安装结果。
 
-项目方法绑定、记忆身份和旧运行例外见[workflow](docs/agents/workflow.md)。历史试跑仅供追溯，不证明当前安装、实体设备或业务验收。
+项目方法绑定、记忆身份和旧运行例外见[workflow](docs/agents/workflow.md)。

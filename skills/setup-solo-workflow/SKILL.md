@@ -26,7 +26,7 @@ disable-model-invocation: true
 - **Python**：`uv run --locked ruff check .` 与 `uv run --locked ty check`；补齐缺失开发依赖可用 `uv add --dev ruff ty` 并按最低 Python 版本调整规则。维护/低侵入模式棘轮：Ruff 用 `uv run --locked ruff check --add-noqa`，ty 用 `uv run --locked ty check --exclude "legacy/**"` 或 `uv run --locked ty check --baseline ty-baseline.json --update-baseline`。
 - **TypeScript/Node**：全量默认 hook 为 `entry: pnpm exec oxlint .` + `pass_filenames: false`（由 `.oxlintrc.json` 的 `ignorePatterns` 排除 `.scratch/`），类型检查复用 `pnpm run typecheck` 或等效脚本；补齐开发依赖可用 `pnpm add -D oxlint oxlint-tsgolint`。维护/低侵入模式将 hook 改为 `entry: pnpm exec oxlint` 并省略 `pass_filenames: false`（或按需运行 `pnpm exec oxlint src/app.ts`），若遗留类型债阻塞单文件检查则关闭 `typeAware`。核对 `tsconfig`，非 React 项目移除 `.oxlintrc.json` 中的 `react`、`jsx-a11y` 插件和规则。
 - **Go**：默认 `go test -failfast ./...`，格式与静态检查复用项目已有入口。维护/低侵入模式增量棘轮明确使用 `golangci-lint`（`.golangci.yml` 开启 `issues.new: true`）；标准 `go test`/`go vet` 无 `issues.new` 选项。
-- **Docs-Ops**：复用仓库已有链接、Markdown 或目录校验入口，不凭空引入发布系统。
+- **Docs-Ops**：在仓库已有测试或 CI 入口中校验全仓相对链接可达、活跃入口到文档/脚本的可达性，以及禁止本机绝对路径链接；以 `.gitignore` 和 `git ls-files` 作为目录真源，不靠手工目录清单或归档快照维护，也不凭空引入发布系统。
 - **测试命令背压**：默认采用遇错即停与紧凑输出形态（`pytest -x -q --tb=short`、`python -m unittest -f`、`vitest run --bail=1 --reporter=dot`、`node --test`、`go test -failfast ./...`）。以上为各 runner 默认形态，已有原生测试入口按对应工具的 fail-fast 参数适配。
 
 ## 文件与治理
@@ -63,7 +63,6 @@ disable-model-invocation: true
 - `scratch_dirs`（默认联动，过期自动隔离）：Repo-Scoped 项目启用仓根 `.scratch/` 并获用户确认后，默认同步登记到 `D:/dev/tooling/workstation/components/artifact-cleanup/config.json` 的 `scratch_dirs`（`stale_days: 14`，超 14 天闲置移入 `D:\_quarantine` 保留 14 天后清除）。复用根仓 `.scratch/` 的 `Package-Scoped` 子包不重复登记；未启用 `.scratch/` 的 Day-0 项目暂不登记，待启用后再登。
 - `watched_repos`（可选，Code Guard）：同时满足“长期维护的独立仓（Repo-Scoped）+ 含真实业务代码或关键本机配置 + 已启用静态检查或防漂移校验”时建议登记；实验仓与单包子目录默认不登。
 - `ops/software-updates/inventory.json`（可选）：仅当项目属于长期使用的个人自建应用/工具，或需例行跟踪直接依赖更新时建议登记。
-- `directory-manifest.json`（可选）：仅当仓根曾反复出现未归位文件或已引入目录准入校验时建议登记。
 - `offdisk-backup`（可选）：仅当项目包含无法仅靠 Git 远端重建的本地业务数据、非仓内配置或关键工作区时建议登记。
 
 最后回读目标项目入口、合并后的配置与 `git status` / `git diff`，只报告真实运行结果与未验证范围。
