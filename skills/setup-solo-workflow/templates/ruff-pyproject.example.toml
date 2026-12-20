@@ -1,3 +1,9 @@
+[tool.ruff]
+extend-exclude = [".scratch", "dist", "build", "coverage"]
+
+[tool.ty.src]
+exclude = [".scratch", "dist", "build", "coverage"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM", "RUF006", "RUF012", "S102", "S110", "S112"]
 ignore = ["E501"]

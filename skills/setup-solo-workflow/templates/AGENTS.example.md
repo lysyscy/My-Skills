@@ -1,31 +1,33 @@
+<!-- 模板：落地时替换全部 <...> 为真实值，删去不适用段落、未采用栈行与本注释，不留占位符 -->
 # <项目名>
 
-<一句话说明项目用途、核心模块和边界。> 接手时先核对当前请求、分支、暂存区与本地改动。
+<用一句话说明项目用途、核心模块和边界。> 接手先核对当前请求、阶段、范围、分支、暂存区与本地改动。
+
+## 工作流边界
+
+- 阶段：`<择一：Day-0 | Baseline | Mature>`
+- 范围：`<择一：Repo-Scoped | Package-Scoped>`
+- 路径：`<择一：维护/低侵入模式 | 全权主导模式>`
+- 工作目录：`<真实工作目录路径>`
+- 维护/低侵入模式约束（仅该模式保留）：只查增量、冻结旧债；修改老逻辑前先补 1–3 个表征测试，不顺手重构无关文件。
 
 ## 按需查阅
 
-- 需求与验收见 `docs/requirements.md`。
-- 结构和模块边界见 `docs/architecture.md`。
-- 开发环境、测试和发布见 `CONTRIBUTING.md`。
+- `<仅保留项目实际存在的文档路径，不存在则删除本节>`
 
-## 从仓根验证
+## 从声明工作目录验证
 
-- Python 用 `uv run --locked ruff check .` 和 `uv run --locked ty check`。
-- 前端用 `pnpm exec oxlint .` 和 `pnpm run typecheck`。
-- 行为验证用 `<项目测试命令>`。修复缺陷时覆盖原失败条件，说明未验证范围。
-- 暂存后用 `prek run`，检查自动修复产生的差异。
+- 保留项目实际采用的命令，删除未采用的技术栈行，优先复用现有原生 runner。
+- Python：`uv run --locked ruff check .`、`uv run --locked ty check`；测试 `pytest -x -q --tb=short`（或 `python -m unittest -f`）。
+- TypeScript/Node：`pnpm exec oxlint .`、`pnpm run typecheck`；测试 `vitest run --bail=1 --reporter=dot`（或 `node --test`）。
+- Go：`go test -failfast ./...`。
+- Docs-Ops：`<沿用项目已有链接或文档检查命令>`。
+- 暂存检查：`prek run --files <实际改动路径>`（仅在启用 prek 时保留）。
 
-## 工程治理与技能冲突
+## 临时工作区（启用 `.scratch/` 时保留）
 
-按成本从低到高选择能解决根因的第一项。
-
-- T0 删除冗余，复用上游默认值和唯一配置源。
-- T1 优先用现有类型系统、Schema 或工具的声明式配置。
-- T2 补行为回归测试。引入新的标准工具前先请示。
-- T3 自研审计脚本、手工清单和正则守卫需当次明确授权。
-
-poteto-mode 或 `/correct` 要求固化教训时，先按 T0–T3 排查根因。`Build the Lever` 产生的一次性脚本用完即删，转为常驻检查须按 T3 获批。
+临时探索放 `.scratch/`（已在 `<.gitignore 或 .git/info/exclude>` 忽略；语言和格式扫描排除它，凭据与密钥扫描仍覆盖它）。收尾先把已证实结论提纯 3–5 行进 `DECISIONS.md` 或 1 行进本文件，再清空 `.scratch/`。
 
 ## 授权边界
 
-保护其他任务的改动和原始数据。凭据与会话留在仓外。提交、推送、部署、重启、外部写入和真实数据变更分别核对授权。
+保护其他任务改动和原始数据；凭据与会话留在仓外。提交、推送、部署、重启、外部写入与真实数据变更分别核对授权。

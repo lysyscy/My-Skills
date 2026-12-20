@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y", "promise"],
+  "ignorePatterns": [".scratch/**", "dist/**", "build/**", "coverage/**"],
   "options": { "typeAware": true },
   "categories": { "correctness": "error" },
   "rules": {

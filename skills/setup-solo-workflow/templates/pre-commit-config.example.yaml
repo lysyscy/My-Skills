@@ -10,14 +10,20 @@ repos:
   - repo: builtin
     hooks:
       - id: check-merge-conflict
+        exclude: '(^|/)(\.scratch/|dist/|build/|coverage/|node_modules/|\.venv/)'
       - id: check-json
+        exclude: '(^|/)(\.scratch/|dist/|build/|coverage/|node_modules/|\.venv/)'
       - id: check-toml
+        exclude: '(^|/)(\.scratch/|dist/|build/|coverage/|node_modules/|\.venv/)'
       - id: end-of-file-fixer
+        exclude: '(^|/)(\.scratch/|dist/|build/|coverage/|node_modules/|\.venv/)'
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
+        exclude: '(^|/)(\.scratch/|dist/|build/|coverage/|node_modules/|\.venv/)'
       - id: mixed-line-ending
+        exclude: '(^|/)(\.scratch/|dist/|build/|coverage/|node_modules/|\.venv/)'
       - id: fix-byte-order-marker
-        exclude: '(?i)\.ps1$'
+        exclude: '(?i)(\.ps1$|(^|/)(\.scratch/|dist/|build/|coverage/|node_modules/|\.venv/))'
   - repo: local
     hooks:
       - id: ruff
@@ -25,11 +31,13 @@ repos:
         language: system
         entry: uv run --locked ruff check
         files: '\.pyi?$'
+        exclude: '(^|/)(\.scratch/|dist/|build/|coverage/|node_modules/|\.venv/)'
       - id: oxlint
         name: Oxlint
         language: system
         entry: pnpm exec oxlint .
         files: '\.([cm]?[jt]sx?|json)$'
+        exclude: '(^|/)(\.scratch/|dist/|build/|coverage/|node_modules/|\.venv/)'
         pass_filenames: false
   - repo: https://github.com/betterleaks/betterleaks
     rev: a3c0cbf77ff855d0d11eae82ee5c695d154316e2
