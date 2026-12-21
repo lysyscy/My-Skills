@@ -33,7 +33,7 @@ Antigravity | 链式代理·美国家宽2
 域名及子域名 | arkoselabs.com | 链式代理·美国家宽2
 域名及子域名 | funcaptcha.com | 链式代理·美国家宽2
 
-# === Claude / Anthropic & 风控认证补充（25 条）===
+# === Claude / Anthropic & 风控认证补充（26 条）===
 域名及子域名 | ant.dev | 链式代理·美国家宽2
 域名及子域名 | anthropic.team | 链式代理·美国家宽2
 域名及子域名 | antspace.dev | 链式代理·美国家宽2
@@ -58,6 +58,7 @@ Antigravity | 链式代理·美国家宽2
 域名及子域名 | withpersona.com | 链式代理·美国家宽2
 域名及子域名 | yoti.com | 链式代理·美国家宽2
 域名及子域名 | statsigapi.net | 链式代理·美国家宽2
+域名及子域名 | featuregates.org | 链式代理·美国家宽2
 域名及子域名 | usefathom.com | 链式代理·美国家宽2
 
 # === OpenCode / OpenRouter（4 条）===
@@ -178,10 +179,12 @@ IP | 204.15.20.0/22 | 链式代理·美国家宽2
 【自定义规则】
 格式：匹配类型 | 内容 | 动作
 
-# 智能模式下仅保留明确直连例外（6 条）
+# 智能模式下仅保留明确直连例外与拦截规则（8 条）
 IP | 123.7.182.39/32 | 直连
 域名及子域名 | betteropc.com | 直连
 IP | 106.46.169.212/32 | 直连
 域名及子域名 | zhihu.com | 直连
 域名及子域名 | dsh.r2049.cn | 直连
 域名及子域名 | tailscale.com | 直连
+IP | 0.0.0.0/32 | 拦截
+IP | 17.0.0.0/8 | 直连
